@@ -120,21 +120,22 @@ $('applyEditionSwitch').addEventListener('click',async()=>{
 let collectionRunning=false, collectionWasActive=false, pollBusy=false, collectionError='', collectionSubmitting=false;
 let sourceCatalog=new Map();
 // 13번 회차 번호 자동 제안: 수집 시작일이 속한 달의 주차(월요일 시작 주 기준).
-// 그 달 1일이 속한 월~일 주를 1주차로 세며, 예: 2026-12-14 시작이면 12월3주차.
-// 저장 검증이 공백을 허용하지 않아 제안값은 공백 없이 넣고, 담당자가 자유롭게 수정할 수 있다.
+// 그 달 1일이 속한 월~일 주를 1주차로 세며, 예: 2026-12-14 시작이면 12월 3주차.
+// 제안값은 담당자가 자유롭게 수정할 수 있다.
 function suggestIssueNumber(periodStart){
  const d=new Date(periodStart+'T00:00:00');if(isNaN(d))return '';
  const first=new Date(d.getFullYear(),d.getMonth(),1);
  const firstMonday=new Date(first);firstMonday.setDate(first.getDate()-((first.getDay()+6)%7));
  const week=Math.floor((d-firstMonday)/(7*86400000))+1;
- return (d.getMonth()+1)+'월'+week+'주차';
+ return (d.getMonth()+1)+'월 '+week+'주차';
 }
 let issueSuggestionFor=null;
 function checkIssueNumberDuplicate(){
  const hint=$('issueNumberHint');if(!hint||!db)return;
  const value=$('issueNumber').value.trim();
  if(!value){hint.textContent='';return}
- const dup=editionCatalog.find(e=>e.id!==db.edition.id&&e.issue_number===value);
+ const key=value.replace(/\s+/g,'');
+ const dup=editionCatalog.find(e=>e.id!==db.edition.id&&(e.issue_number||'').replace(/\s+/g,'')===key);
  hint.textContent=dup?('이미 '+(dup.status==='confirmed'?'확정된':'다른')+' 회차에 사용 중인 회차 번호입니다. 다른 번호로 바꿔 주세요.'):'';
 }
 $('issueNumber').addEventListener('input',checkIssueNumberDuplicate);
