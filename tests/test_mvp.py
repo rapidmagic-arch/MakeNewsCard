@@ -136,7 +136,7 @@ def test_industry_candidates_only_render_after_human_inclusion(testdb):
     rows=[r for r in edition_rows(testdb,'test') if r['title']==source['title']]
     assert len(rows)==1 and not rows[0]['include_detail']
     html=render(testdb,'test',ROOT/'templates'/'892_slots_original.html')
-    assert '언론기사 후보 1건이 있지만' in html
+    assert '언론기사 후보' not in html and source['title'] not in html
     update_decision(testdb,'test',rows[0]['id'],{'include_detail':True})
     html=render(testdb,'test',ROOT/'templates'/'892_slots_original.html')
     assert source['title'] in html

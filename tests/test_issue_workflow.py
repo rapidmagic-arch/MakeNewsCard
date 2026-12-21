@@ -68,7 +68,7 @@ def test_confirm_snapshot_immutable_and_no_editorial_mutation(issue_db):
 
 def test_draft_renders_warnings_but_confirmed_removes_operator_text(issue_db):
     draft=render(issue_db,'week',TEMPLATE)
-    assert '언론기사 후보 1건' in draft
+    assert '언론기사 후보' not in draft  # 빈 상태 문구는 결과물에 넣지 않는다
     final=render(issue_db,'week',TEMPLATE,final=True)
     assert '언론기사 후보 1건' not in final
     assert '미확인' not in final or '미확인' in [x['title'] for x in edition_rows(issue_db,'week')]

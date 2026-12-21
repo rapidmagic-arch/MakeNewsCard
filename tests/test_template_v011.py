@@ -83,7 +83,8 @@ def test_approval_slots_company_and_banner(tmp_path):
             assert '2026.11.17' not in html
             if mode=='classic':
                 soup=BeautifulSoup(html,'html.parser')
-                assert soup.select_one('[data-approval-slot="clinical"]').find('table')
+                assert not soup.select_one('[data-approval-slot="clinical"]').find('table')  # 표가 아니라 링크 리스트
+                assert soup.select_one('[data-approval-slot="clinical"]').find('a')
                 assert 'Treatment-A' in soup.select_one('[data-approval-slot="clinical"]').get_text()
                 assert 'Drug-A' in soup.select_one('[data-approval-slot="drug"]').get_text()
                 assert 'Standalone company news' in soup.select_one('[data-slot="company_news"]').get_text()

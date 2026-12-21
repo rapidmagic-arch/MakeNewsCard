@@ -62,7 +62,7 @@ def test_mfds_cross_section_duplicate_only_one_link(tmp_path):
 def test_preview_excludes_operator_text(tmp_path):
  with db(tmp_path) as c:
   item(c);c.commit();prepare(c,'w1')
-  assert '언론기사 후보 1건이 있지만' in render(c,'w1',TEMPLATE)
+  assert '언론기사 후보' not in render(c,'w1',TEMPLATE)
   h=render(c,'w1',TEMPLATE,preview=True)
   assert '언론기사 후보 1건이 있지만' not in h and '확인된 수록 자료 없음' not in h
   assert '[미확정 미리보기]' in h
