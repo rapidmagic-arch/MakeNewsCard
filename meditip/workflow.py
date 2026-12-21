@@ -15,6 +15,23 @@ def week_label(start, end):
     return f'{start} ~ {end} (사용자 지정)'
 
 
+def normalize_issue_number(value):
+    """호수 정규화: 앞뒤 공백 제거, 연속 공백은 하나로. 내부 공백은 허용한다."""
+    if not isinstance(value, str):
+        raise ValueError('회차 번호는 1~30자의 문자·숫자·공백·-·_만 사용할 수 있어.')
+    normalized = ' '.join(value.split())
+    if len(normalized) > 30 or not re.fullmatch(r'[0-9A-Za-z가-힣_-]+(?: [0-9A-Za-z가-힣_-]+)*', normalized):
+        raise ValueError('회차 번호는 1~30자의 문자·숫자·공백·-·_만 사용할 수 있어.')
+    return normalized
+
+
+def issue_number_in_use(con, issue_number, edition_id):
+    """공백 차이는 같은 호수로 본다. 예: '12월3주차'와 '12월 3주차'는 중복."""
+    key = ''.join(issue_number.split())
+    rows = con.execute('SELECT issue_number FROM editions WHERE id<>? AND issue_number IS NOT NULL', (edition_id,))
+    return any(''.join((row[0] or '').split()) == key for row in rows)
+
+
 def require_draft(con, edition_id):
     edition = get_edition(con, edition_id)
     if edition['status'] != 'draft':
@@ -46,10 +63,9 @@ def confirm(con, edition_id, template_path, confirmed_by, issue_number=None, pub
     if publication_date is not None and (not isinstance(publication_date,str) or date.fromisoformat(publication_date).isoformat()!=publication_date):
         raise ValueError('Invalid publication date')
     if issue_number is not None:
-        if not isinstance(issue_number,str) or not re.fullmatch(r'[0-9A-Za-z가-힣_-]{1,30}',issue_number):
-            raise ValueError('회차 번호는 1~30자의 문자·숫자·-·_만 사용할 수 있어.')
-        exists=con.execute("SELECT id FROM editions WHERE issue_number=? AND id<>?",(issue_number,edition_id)).fetchone()
-        if exists:raise ValueError('다른 회차에 사용 중인 회차 번호야.')
+        issue_number=normalize_issue_number(issue_number)
+        if issue_number_in_use(con,issue_number,edition_id):
+            raise ValueError('다른 회차에 사용 중인 회차 번호야.')
     from .company import company_output_rows
     rows=edition_rows(con,edition_id)
     if not rows:
