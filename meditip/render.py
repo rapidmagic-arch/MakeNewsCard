@@ -117,33 +117,22 @@ def group_html(rows,group,final=False):
     return ''.join(parts)
 
 def approval_table(items,kind,final=False):
+    """승인·허가 섹션은 상세 표가 아니라 제목 링크 리스트로 출력한다."""
     import json
-    fields={'clinical':['의뢰자','제품명','임상시험제목','임상시험 단계','승인일'],
-            'treatment':['신청인','제품명','대상질환','승인일'],
-            'drug':['제품명','업체명','허가일']}[kind]
     if not items:return ''
-    parts=['<table role="presentation" width="100%" cellpadding="4" cellspacing="0" border="1" style="border-collapse:collapse;border:1px solid #c5d4df;font:11px/1.5 Malgun Gothic,Arial,sans-serif">',
-           '<thead><tr>'+''.join('<th style="background:#e5eff8;color:#123953">'+txt(x)+'</th>' for x in fields)+'</tr></thead><tbody>']
+    parts=['<ul style="margin:6px 0;padding-left:18px;font:12px/1.7 Malgun Gothic,Arial,sans-serif">']
     for r in items:
         meta=json.loads(r.get('original_metadata') or '{}')
         raw=meta.get('approval_row') or meta.get('csv_row') or {}
         url,link_kind=resolve_source_link(r)
-        vals=[]
-        for f in fields:
-            aliases={'승인일':['승인일자','허가일','허가일자'],'허가일':['허가일자','승인일','승인일자'],'임상시험제목':['임상시험 제목'],
-                     '임상시험 단계':['임상시험단계','단계'], '제품명':['품목명','제품명칭'],'대상질환':['대상질환명']}
-            value=raw.get(f) or next((raw.get(x) for x in aliases.get(f,[]) if raw.get(x)),None)
-            if not value and f in ('임상시험제목','제품명'):value=r['title']
-            if not value and f in ('승인일','허가일'):value=r.get('published_at')
-            cell=txt(value or '—')
-            if url and f==('임상시험제목' if kind=='clinical' else '제품명'):
-                cell='<a style="color:#1c3854;text-decoration:underline" href="'+escape(url,quote=True)+'">'+cell+'</a>'
-            vals.append('<td style="padding:6px;vertical-align:top">'+cell+'</td>')
-        parts.append('<tr>'+''.join(vals)+'</tr>')
-    parts.append('</tbody></table>')
-    if not final:
-        label='의약품안전나라 공개 조회 목록' if all(r.get('verification')=='official_public_list' for r in items) else '담당자 제공 CSV 기준 · 공식 원본 건수·데이터 정확성은 미검증'
-        parts.append('<p style="font-size:11px;color:#986b43">'+txt(label)+'</p>')
+        title=(raw.get('임상시험제목') or raw.get('임상시험 제목')) if kind=='clinical' else None
+        title=title or raw.get('제품명') or raw.get('품목명') or r['title']
+        date=r.get('published_at') or ''
+        label=txt(title)
+        if url:
+            label='<a style="color:#1c3854;text-decoration:underline" href="'+escape(url,quote=True)+'">'+label+'</a>'
+        parts.append('<li>'+(txt(date)+'　' if date else '')+label+'</li>')
+    parts.append('</ul>')
     return ''.join(parts)
 
 
