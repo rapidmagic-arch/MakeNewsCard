@@ -4,6 +4,7 @@ Only configured sources can be collected.  Jobs run sequentially in one backgrou
 thread so the localhost editor can keep responding while network requests run.
 """
 import json
+import os
 import re
 import secrets
 import threading
@@ -39,6 +40,57 @@ def _dates(start, end):
     if last < first or (last - first).days > 366:
         raise ValueError('Invalid collection period (maximum 367 calendar days)')
     return first, last
+
+
+DIRECTSEND_ENV_KEYS = ('DIRECTSEND_USERNAME', 'DIRECTSEND_API_KEY', 'DIRECTSEND_SENDER', 'DIRECTSEND_SENDER_NAME')
+
+def _directsend_settings(workspace):
+    values = {key: os.environ.get(key, '') for key in DIRECTSEND_ENV_KEYS}
+    env_path = Path(workspace) / '.env'
+    if env_path.is_file():
+        for line in env_path.read_text(encoding='utf8').splitlines():
+            if '=' in line and not line.lstrip().startswith('#'):
+                key, value = line.split('=', 1)
+                if key.strip() in values and not values[key.strip()]:
+                    values[key.strip()] = value.strip().strip('"').strip("'")
+    key = values['DIRECTSEND_API_KEY']
+    return {'username': values['DIRECTSEND_USERNAME'], 'sender': values['DIRECTSEND_SENDER'],
+            'sender_name': values['DIRECTSEND_SENDER_NAME'], 'key_configured': bool(key),
+            'key_masked': ('••••' + key[-4:]) if len(key) >= 4 else ('••••' if key else '')}
+
+def _save_directsend_settings(workspace, obj):
+    fields = {'username': 'DIRECTSEND_USERNAME', 'api_key': 'DIRECTSEND_API_KEY',
+              'sender': 'DIRECTSEND_SENDER', 'sender_name': 'DIRECTSEND_SENDER_NAME'}
+    updates = {}
+    for field, env_key in fields.items():
+        value = obj.get(field)
+        if value is None:
+            continue
+        if not isinstance(value, str) or len(value) > 500 or '\n' in value or '\r' in value:
+            raise ValueError('다이렉트센드 설정값이 올바르지 않습니다.')
+        value = value.strip()
+        if field == 'api_key' and not value:
+            continue  # 빈 입력은 기존 키 유지
+        updates[env_key] = value
+    if updates.get('DIRECTSEND_SENDER') and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', updates['DIRECTSEND_SENDER']):
+        raise ValueError('발신자 이메일 형식이 올바르지 않습니다.')
+    env_path = Path(workspace) / '.env'
+    lines = env_path.read_text(encoding='utf8').splitlines() if env_path.is_file() else []
+    seen = set()
+    out = []
+    for line in lines:
+        key = line.split('=', 1)[0].strip() if '=' in line else ''
+        if key in updates:
+            out.append(key + '=' + updates[key]); seen.add(key)
+        else:
+            out.append(line)
+    for key, value in updates.items():
+        if key not in seen:
+            out.append(key + '=' + value)
+    env_path.write_text('\n'.join(out) + '\n', encoding='utf8')
+    for key, value in updates.items():
+        os.environ[key] = value
+    return _directsend_settings(workspace)
 
 
 def serve(db_path, template_path, editor_path, edition_id, port=8765,
@@ -293,7 +345,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                                 'industry_section_keywords':editorial.get('industry_section_keywords',{}),
                                 'review_groups':groups,'branding':branding,'managed_files':managed.info(),
                                 'top_target':ed['top_target'],'ai_api_available':ai_configured(),
-                                'config_files':['config/sources.yaml','config/editorial.yaml']})
+                                'config_files':['config/sources.yaml','config/editorial.yaml'],'directsend':_directsend_settings(workspace)})
                     return
                 if p == '/api/review-groups':
                     with connect(db_path) as con:
@@ -620,6 +672,9 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         configured[key]['url']=url
                         self._json({'ok':True,'key':key,'url':url,
                                     'sources':[{'key':v['key'],'group':v['group'],'url':v['url']} for v in configured.values()]})
+                        return
+                    if p == '/api/settings/directsend/save':
+                        self._json({'ok':True,'directsend':_save_directsend_settings(workspace,obj)})
                         return
                     if p == '/api/review-groups/save':
                         group_id=save_group(con,obj)
