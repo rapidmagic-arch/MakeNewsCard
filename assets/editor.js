@@ -401,6 +401,7 @@ function updateDashboard(){if(!db)return;const ed=db.edition;
  const locked=ed.status==='confirmed';const idLabel=ed.issue_number?'제'+ed.issue_number+'호':ed.title;
  $('headerEdition').textContent=idLabel+' · '+(locked?'확정 · 읽기 전용':'편집 가능 · 초안');$('headerEdition').classList.toggle('locked-edition',locked);$('headerEdition').hidden=!['collect','edit','preview'].includes(activeView);$('openDraftSetup').hidden=!(locked&&['edit','preview'].includes(activeView));
  $('finalState').textContent=ed.status==='confirmed'?'확정본 · '+(ed.confirmed_at||''):'초안';
+ syncSnapshotDownload(locked);
  $('templateChoice').value=ed.template_id||'classic';
  $('templateChoice').disabled=ed.status==='confirmed';
  $('templateMessage').textContent=ed.status==='confirmed'?'확정된 템플릿 · 변경 불가':'';
@@ -503,4 +504,16 @@ document.addEventListener('click',e=>{
  if(b){$('industrySection').value=b.dataset.industryTab;pageIndex=0;render();return}
  const c=e.target.closest('[data-institutional-tab]');
  if(c){institutionalKind=c.dataset.institutionalTab;pageIndex=0;render()}
+});
+
+/* ui-friendly-flow: 확정 원본 JSON은 최종 확정 후에만 다운로드 가능 */
+function syncSnapshotDownload(confirmed){
+ const link=$('snapshotDownload');if(!link)return;
+ link.classList.toggle('is-disabled',!confirmed);
+ link.setAttribute('aria-disabled',String(!confirmed));
+ if(confirmed)link.removeAttribute('tabindex');else link.setAttribute('tabindex','-1');
+}
+document.addEventListener('click',e=>{
+ const link=e.target.closest('#snapshotDownload');
+ if(link&&db?.edition?.status!=='confirmed')e.preventDefault();
 });
