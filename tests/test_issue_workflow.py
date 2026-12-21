@@ -9,7 +9,7 @@ import pytest
 from meditip.db import connect, setup, ensure_edition, edition_rows, save_item
 from meditip.edition import prepare, update_decision, set_top_order, bulk_industry, import_ai
 from meditip.render import render
-from meditip.workflow import week_label, confirm, confirmed_html, confirm_details
+from meditip.workflow import week_label, confirm, confirmed_html, confirm_details, normalize_issue_number, issue_number_in_use
 from meditip.ai_review import review_payload, analyze, ask
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -111,3 +111,14 @@ def test_confirmation_needs_operator_and_items(tmp_path):
         with pytest.raises(ValueError,match='담당자'):confirm(c,'empty',TEMPLATE,'')
         with pytest.raises(ValueError,match='기사가 없는'):confirm(c,'empty',TEMPLATE,'담당자')
         assert c.execute('SELECT COUNT(*) FROM edition_confirmations').fetchone()[0]==0
+
+
+def test_issue_number_allows_internal_space(issue_db):
+    assert normalize_issue_number('  12월   3주차 ')=='12월 3주차'
+    with pytest.raises(ValueError):normalize_issue_number('12월/3주차')
+    with pytest.raises(ValueError):normalize_issue_number('   ')
+    issue_db.execute("UPDATE editions SET issue_number='12월3주차' WHERE id='special'")
+    issue_db.commit()
+    # 공백 유무만 다른 호수는 같은 호수로 본다.
+    assert issue_number_in_use(issue_db,'12월 3주차','week')
+    assert not issue_number_in_use(issue_db,'12월 4주차','week')
