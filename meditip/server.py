@@ -593,6 +593,24 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         con.commit()
                         self._json({'ok':True})
                         return
+                    if p == '/api/settings/sources/save':
+                        key,url=obj.get('key'),obj.get('url')
+                        if key not in configured or not isinstance(url,str):
+                            raise ValueError('Unknown source')
+                        parsed=urlsplit(url.strip())
+                        if parsed.scheme not in ('http','https') or not parsed.hostname or parsed.username or parsed.password:
+                            raise ValueError('주소는 http:// 또는 https:// 로 시작하는 올바른 URL이어야 합니다.')
+                        url=url.strip()
+                        text=sources_path.read_text(encoding='utf8')
+                        pattern=re.compile(r'(key:\s*"'+re.escape(key)+r'"[^}]*?url:\s*")[^"]*(")')
+                        text2,count=pattern.subn(lambda m:m.group(1)+url+m.group(2),text,count=1)
+                        if count!=1:
+                            raise ValueError('config/sources.yaml에서 해당 수집원을 찾지 못했습니다.')
+                        sources_path.write_text(text2,encoding='utf8')
+                        configured[key]['url']=url
+                        self._json({'ok':True,'key':key,'url':url,
+                                    'sources':[{'key':v['key'],'group':v['group'],'url':v['url']} for v in configured.values()]})
+                        return
                     if p == '/api/review-groups/save':
                         group_id=save_group(con,obj)
                         self._json({'ok':True,'id':group_id,'groups':list_groups(con)})
