@@ -324,6 +324,16 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                     self._respond(200, html, 'text/html; charset=utf-8',
                                   download=f'newsletter_{safe_stem(eid)}.html' if p == '/export/html' else None)
                     return
+                if p == '/export/directsend':
+                    eid=active['edition']
+                    with connect(db_path) as con:
+                        from .mail_templates import render_directsend
+                        frozen=confirmed_html(con,eid) is not None
+                        html=render_directsend(con,eid,final=frozen)
+                    managed.export_file(eid,'confirmed' if frozen else 'draft','directsend',html,'.html')
+                    self._respond(200, html, 'text/html; charset=utf-8',
+                                  download=f'directsend_{safe_stem(eid)}.html')
+                    return
                 if p == '/export/snapshot':
                     eid=active['edition']
                     with connect(db_path) as con:
