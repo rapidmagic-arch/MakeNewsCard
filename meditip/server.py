@@ -42,7 +42,7 @@ def _dates(start, end):
     return first, last
 
 
-DIRECTSEND_ENV_KEYS = ('DIRECTSEND_USERNAME', 'DIRECTSEND_API_KEY', 'DIRECTSEND_SENDER', 'DIRECTSEND_SENDER_NAME')
+DIRECTSEND_ENV_KEYS = ('DIRECTSEND_ENABLED', 'DIRECTSEND_USERNAME', 'DIRECTSEND_API_KEY', 'DIRECTSEND_SENDER', 'DIRECTSEND_SENDER_NAME')
 
 def _directsend_settings(workspace):
     values = {key: os.environ.get(key, '') for key in DIRECTSEND_ENV_KEYS}
@@ -54,7 +54,8 @@ def _directsend_settings(workspace):
                 if key.strip() in values and not values[key.strip()]:
                     values[key.strip()] = value.strip().strip('"').strip("'")
     key = values['DIRECTSEND_API_KEY']
-    return {'username': values['DIRECTSEND_USERNAME'], 'sender': values['DIRECTSEND_SENDER'],
+    return {'enabled': values['DIRECTSEND_ENABLED'].strip().lower() in ('1', 'true', 'yes', 'on'),
+            'username': values['DIRECTSEND_USERNAME'], 'sender': values['DIRECTSEND_SENDER'],
             'sender_name': values['DIRECTSEND_SENDER_NAME'], 'key_configured': bool(key),
             'key_masked': ('••••' + key[-4:]) if len(key) >= 4 else ('••••' if key else '')}
 
@@ -62,6 +63,10 @@ def _save_directsend_settings(workspace, obj):
     fields = {'username': 'DIRECTSEND_USERNAME', 'api_key': 'DIRECTSEND_API_KEY',
               'sender': 'DIRECTSEND_SENDER', 'sender_name': 'DIRECTSEND_SENDER_NAME'}
     updates = {}
+    if 'enabled' in obj:
+        if not isinstance(obj['enabled'], bool):
+            raise ValueError('다이렉트센드 설정값이 올바르지 않습니다.')
+        updates['DIRECTSEND_ENABLED'] = '1' if obj['enabled'] else '0'
     for field, env_key in fields.items():
         value = obj.get(field)
         if value is None:

@@ -564,7 +564,7 @@ async function loadSettings(){const r=await fetch('/api/settings');if(!r.ok)thro
   +'<p class="status" id="sourceUrlStatus" role="status"></p>';
  reviewGroups=j.review_groups||[];renderReviewGroups();showBranding(j.branding||{});
  $('managedFilesPath').textContent=j.managed_files?.root||'관리 경로 미확인';$('openManagedFiles').disabled=!j.managed_files?.can_open;$('copyManagedPath').disabled=!j.managed_files?.root;
- const ds=j.directsend||{};$('dsUsername').value=ds.username||'';$('dsSenderName').value=ds.sender_name||'';$('dsSender').value=ds.sender||'';$('dsApiKey').value='';$('dsApiKey').placeholder=ds.key_configured?('저장됨 '+ds.key_masked+' · 바꾸려면 새 키 입력'):'발급받은 API 키 입력';$('dsStatus').textContent=ds.key_configured?'API 키 저장됨':'API 키 미설정';
+ const ds=j.directsend||{};$('dsEnabled').checked=Boolean(ds.enabled);$('dsUsername').value=ds.username||'';$('dsSenderName').value=ds.sender_name||'';$('dsSender').value=ds.sender||'';$('dsApiKey').value='';$('dsApiKey').placeholder=ds.key_configured?('저장됨 '+ds.key_masked+' · 바꾸려면 새 키 입력'):'발급받은 API 키 입력';$('dsStatus').textContent=(ds.enabled?'사용 중':'미사용')+' · '+(ds.key_configured?'API 키 저장됨':'API 키 미설정');
  aiReady=Boolean(j.ai_api_available);
  $('runAi').disabled=!aiReady||db?.edition?.status==='confirmed'||lastAi==='running';
  $('settingAi').textContent=aiReady?'OPENAI_API_KEY 연결됨 · 유료 API 분석 가능':'OPENAI_API_KEY 미설정';
@@ -674,10 +674,10 @@ document.addEventListener('click',async e=>{
  if(e.target.id!=='dsSave')return;
  const btn=$('dsSave'),status=$('dsStatus');btn.disabled=true;
  try{
-  const r=await api('/api/settings/directsend/save',{username:$('dsUsername').value.trim(),api_key:$('dsApiKey').value.trim(),sender_name:$('dsSenderName').value.trim(),sender:$('dsSender').value.trim()});
+  const r=await api('/api/settings/directsend/save',{enabled:$('dsEnabled').checked,username:$('dsUsername').value.trim(),api_key:$('dsApiKey').value.trim(),sender_name:$('dsSenderName').value.trim(),sender:$('dsSender').value.trim()});
   $('dsApiKey').value='';
   $('dsApiKey').placeholder=r.directsend.key_configured?('저장됨 '+r.directsend.key_masked+' · 바꾸려면 새 키 입력'):'발급받은 API 키 입력';
-  status.textContent='저장 완료'+(r.directsend.key_configured?' · API 키 저장됨':' · API 키 미설정');
+  status.textContent='저장 완료 · '+(r.directsend.enabled?'사용 중':'미사용')+(r.directsend.key_configured?' · API 키 저장됨':' · API 키 미설정');
  }catch(err){status.textContent=err.message;}
  finally{btn.disabled=false;}
 });
