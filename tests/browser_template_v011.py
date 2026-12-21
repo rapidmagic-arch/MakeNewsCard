@@ -113,6 +113,14 @@ with tempfile.TemporaryDirectory() as tmp:
         expect(page.locator('[data-source=press]')).not_to_be_checked()
         expect(page.locator('[data-source=dailypharm]')).to_be_checked()
         expect(page.locator('#mediaRights')).not_to_be_checked()
+        # ui-friendly-flow: 승인·허가 수집·CSV 영역은 화면에서 숨기고 원문 링크만 노출한다.
+        expect(page.locator('.approval-controls')).to_be_hidden()
+        expect(page.locator('.upload-block')).to_be_hidden()
+        expect(page.locator('#approvalClinicalLink')).to_be_visible()
+        expect(page.locator('#approvalTreatmentLink')).to_be_visible()
+        expect(page.locator('#approvalDrugLink')).to_be_visible()
+        # 기능 자체는 유지되므로, 숨김을 풀어 기존 수집·CSV 흐름을 그대로 검증한다.
+        page.evaluate("document.querySelectorAll('.approval-controls,.upload-block').forEach(el=>el.hidden=false)")
         page.locator('#approvalKind').select_option('drug')
         page.locator('[data-drop-input="approvalFile"]').evaluate("""zone=>{const data=new DataTransfer();data.items.add(new File(['품목명,업체명,허가일자\\nBrowser-Drug,Maker,2026-11-20\\n'],'approval.csv',{type:'text/csv'}));zone.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}))}""")
         expect(page.locator('[data-drop-input="approvalFile"] .drop-filename')).to_contain_text('approval.csv')
