@@ -70,7 +70,8 @@ window.addEventListener('unhandledrejection',e=>recordFailure('window',String(e.
 syncFailureLogUi();
 async function api(path,payload){let r;try{r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Local-Token':TOKEN},body:JSON.stringify(payload)})}catch(e){recordFailure(path,'네트워크 오류: '+e.message,null);throw e}const j=await r.json().catch(()=>({}));if(!r.ok){recordFailure(path,j.error||'저장 실패',r.status);throw Error(j.error||'저장 실패')}return j}
 async function load(){const r=await fetch('/api/edition');if(!r.ok)throw Error('회차 정보를 읽을 수 없어');db=await r.json();render();setEditionFields();await loadEditionPicker()}
-async function loadEditionPicker(){const r=await fetch('/api/editions');if(!r.ok)return;const x=await r.json();
+let editionCatalog=[];
+async function loadEditionPicker(){const r=await fetch('/api/editions');if(!r.ok)return;const x=await r.json();editionCatalog=x.editions||[];checkIssueNumberDuplicate();
  $('editionPicker').innerHTML=x.editions.map(e=>'<option value="'+esc(e.id)+'" '+(e.id===x.active?'selected':'')+'>'+esc((e.issue_number?'제'+e.issue_number+'호 · ':'')+e.title+' · '+(e.status==='confirmed'?'확정':'초안'))+'</option>').join('')}
 
 async function loadLibrary(){
@@ -118,8 +119,30 @@ $('applyEditionSwitch').addEventListener('click',async()=>{
 
 let collectionRunning=false, collectionWasActive=false, pollBusy=false, collectionError='', collectionSubmitting=false;
 let sourceCatalog=new Map();
+// 13번 회차 번호 자동 제안: 수집 시작일이 속한 달의 주차(월요일 시작 주 기준).
+// 그 달 1일이 속한 월~일 주를 1주차로 세며, 예: 2026-12-14 시작이면 12월3주차.
+// 저장 검증이 공백을 허용하지 않아 제안값은 공백 없이 넣고, 담당자가 자유롭게 수정할 수 있다.
+function suggestIssueNumber(periodStart){
+ const d=new Date(periodStart+'T00:00:00');if(isNaN(d))return '';
+ const first=new Date(d.getFullYear(),d.getMonth(),1);
+ const firstMonday=new Date(first);firstMonday.setDate(first.getDate()-((first.getDay()+6)%7));
+ const week=Math.floor((d-firstMonday)/(7*86400000))+1;
+ return (d.getMonth()+1)+'월'+week+'주차';
+}
+let issueSuggestionFor=null;
+function checkIssueNumberDuplicate(){
+ const hint=$('issueNumberHint');if(!hint||!db)return;
+ const value=$('issueNumber').value.trim();
+ if(!value){hint.textContent='';return}
+ const dup=editionCatalog.find(e=>e.id!==db.edition.id&&e.issue_number===value);
+ hint.textContent=dup?('이미 '+(dup.status==='confirmed'?'확정된':'다른')+' 회차에 사용 중인 회차 번호입니다. 다른 번호로 바꿔 주세요.'):'';
+}
+$('issueNumber').addEventListener('input',checkIssueNumberDuplicate);
 function setEditionFields(){
- if(!publicationDirty){$('publicationDate').value=db.edition.publication_date||'';$('issueNumber').value=db.edition.issue_number||'';}
+ if(!publicationDirty){$('publicationDate').value=db.edition.publication_date||'';$('issueNumber').value=db.edition.issue_number||'';
+  // 기존 호수가 없는 초안 회차에만 자동 제안값을 채운다(회차당 한 번, 수정·삭제 가능).
+  if(!db.edition.issue_number&&db.edition.status!=='confirmed'&&issueSuggestionFor!==db.edition.id){issueSuggestionFor=db.edition.id;$('issueNumber').value=suggestIssueNumber(db.edition.period_start);}}
+ checkIssueNumberDuplicate();
  const start=db.edition.period_start,end=db.edition.period_end;$('approvalRange').textContent=start+' ~ '+end;
  for(const [kind,id] of [['clinical','approvalClinicalLink'],['treatment','approvalTreatmentLink'],['drug','approvalDrugLink']]){const url=db.approval_links?.[kind];if(url)$(id).href=url;}
  $('activeEdition').textContent='현재 회차: '+db.edition.title+' ('+db.edition.period_start+' ~ '+db.edition.period_end+')';
