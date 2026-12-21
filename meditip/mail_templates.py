@@ -147,3 +147,15 @@ def render_outlook_cards(con, edition_id, final=False, preview=False):
         '</table></td></tr></table></body></html>',
     ])
     return ''.join(parts)
+
+
+def render_directsend(con, edition_id, final=False):
+    """DirectSend HTML editor fragment: table layout, inline CSS only,
+    no html/head/body wrapper and no base64 data-URI images, which the
+    DirectSend editor strips and which bloat the pasted HTML."""
+    html = render_outlook_cards(con, edition_id, final=final, preview=not final)
+    start = html.find('<table')
+    end = html.rfind('</table>')
+    if start < 0 or end < 0:
+        return html
+    return html[start:end + len('</table>')]
