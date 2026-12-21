@@ -517,3 +517,13 @@ document.addEventListener('click',e=>{
  const link=e.target.closest('#snapshotDownload');
  if(link&&db?.edition?.status!=='confirmed')e.preventDefault();
 });
+
+/* ui-friendly-flow: 수집 결과 도움말 말풍선 토글 (hover·포커스는 CSS) */
+(function(){
+ const btn=$('collectionHelpBtn');if(!btn)return;
+ const wrap=btn.closest('.help-wrap');
+ function setOpen(open){wrap.classList.toggle('open',open);btn.setAttribute('aria-expanded',String(open));}
+ btn.addEventListener('click',e=>{e.stopPropagation();setOpen(!wrap.classList.contains('open'));});
+ document.addEventListener('click',e=>{if(!wrap.contains(e.target))setOpen(false);});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&wrap.classList.contains('open')){setOpen(false);btn.focus();}});
+})();
