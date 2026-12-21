@@ -268,7 +268,8 @@ function render(){
  }
  const labels={medicaltimes:'메디칼타임즈 확인 필요',title:'제목 확인',date:'날짜 미확인',period:'기간 밖',proposal:'추천 미분류',publication:'발행 미분류'};
  for(const opt of $('qualityFilter').options)if(labels[opt.value])opt.textContent=labels[opt.value]+' '+all.filter(x=>qualityMatch(x,opt.value)).length+'건';
- let view=all.filter(x=>queueMatch(x)&&qualityMatch(x,quality)&&(g==='all'||x.source_group===g)
+ renderFriendlyTabs(all);
+ let view=all.filter(x=>queueMatch(x)&&(queueKind!=='institutional'||institutionalKind==='all'||x.section===institutionalKind)&&qualityMatch(x,quality)&&(g==='all'||x.source_group===g)
    &&(sf==='all'||(x.source_group==='industry'&&proposedSection(x)===sf))
     &&(af==='all'||(x.source_group==='industry'&&(x.section_override||x.section)===af))
     &&(rg==='all'||(x.source_group==='industry'&&x.rule_group_id===rg))
@@ -481,3 +482,25 @@ let lastAi='idle';async function pollAiJob(){try{const r=await fetch('/api/ai/jo
  if(lastAi!==j.state&&j.state==='finished')await load();lastAi=j.state;$('runAi').disabled=!aiReady||db?.edition?.status==='confirmed'||j.state==='running';syncApprovalButtons();}catch(e){}}
 setInterval(pollAiJob,2500);
 Promise.all([loadSources(),load(),loadSettings(),pollCollection(),pollAiJob(),loadLibrary()]).catch(e=>{$('feedback').textContent=e.message});setInterval(pollCollection,1800);
+
+/* ui-friendly-flow: 분야 탭·기관 유형 탭 (기존 분류값 재사용, 표시·필터만) */
+let institutionalKind='all';
+const industryTabDefs=[['all','전체 분야'],['industry.policy','정책'],['industry.market','시장'],['industry.global','글로벌'],['industry.rnd','연구개발']];
+const institutionalTabDefs=[['all','전체'],['mfds.regulations','입법·고시'],['mfds.guides','지침서·안내서'],['mfds.press','보도자료'],['mfds.notices','공지·공고']];
+function renderFriendlyTabs(all){
+ const it=$('industryTabs');
+ if(it){const cur=$('industrySection').value;
+  it.innerHTML=industryTabDefs.map(([v,label])=>{const n=v==='all'?industryRows().length:industryRows().filter(x=>proposedSection(x)===v).length;
+   return '<button type="button" class="chip-tab" role="tab" data-industry-tab="'+v+'" aria-selected="'+String(cur===v)+'">'+label+' '+n+'</button>'}).join('');}
+ const inst=$('institutionalTabs');
+ if(inst){inst.hidden=queueKind!=='institutional';
+  if(!inst.hidden){const rows=all.filter(x=>reviewStatus(x)==='institutional');
+   inst.innerHTML=institutionalTabDefs.map(([v,label])=>{const n=v==='all'?rows.length:rows.filter(x=>x.section===v).length;
+    return '<button type="button" class="chip-tab" role="tab" data-institutional-tab="'+v+'" aria-selected="'+String(institutionalKind===v)+'">'+label+' '+n+'</button>'}).join('');}}
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-industry-tab]');
+ if(b){$('industrySection').value=b.dataset.industryTab;pageIndex=0;render();return}
+ const c=e.target.closest('[data-institutional-tab]');
+ if(c){institutionalKind=c.dataset.institutionalTab;pageIndex=0;render()}
+});

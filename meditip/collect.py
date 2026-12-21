@@ -286,7 +286,7 @@ def collect_source(con,spec,start,end,mode='board',max_pages=2,delay=1.1,session
                                              'board_identified':len(board_ids),
                                              'rss_not_on_board':[f'm_{b}:seq={seq}' for b,seq in missing[:25]],
                                              'rss_not_on_board_count':len(missing)}
-                    if missing:issues.append(f'RSS has {len(missing)} dated IDs not found in scanned board pages')
+                    if missing:issues.append(f'확인 필요: RSS에는 있으나 게시판 수집에서 확인되지 않은 자료가 {len(missing)}건 있습니다. 원문을 확인해 주세요.')
                 except Exception as exc:
                     audit['rss_crosscheck']={'status':'failed', 'error':type(exc).__name__}
                     issues.append('RSS comparison failed: '+type(exc).__name__)

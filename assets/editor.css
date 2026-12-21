@@ -448,3 +448,18 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 .app-main #editionSetupStatus:not(:empty){padding:8px 12px;margin:12px 0 0;background:#f5f8fc;border-radius:6px;line-height:1.5}
 .app-main #editionSetupStatus:empty{display:none}
 @media(max-width:600px){.app-main .company-registration .form-row{grid-template-columns:1fr}.app-main .selection-panels>.surface{padding:12px}.app-main .brand-assets>.field-block{grid-template-rows:auto 96px auto}.app-main .brand-assets .file-drop{height:96px;min-height:96px}}
+
+/* ui-friendly-flow: 친화적 UI 보강 (기존 클래스 유지, 추가만) */
+.app-main .guide{font-size:13.5px;line-height:1.65;color:#475569;margin:8px 0 14px}
+.app-main .guide b{color:#1e293b}
+.app-main .surface,.app-main .panel{border-radius:14px}
+.app-main .view-panel>.surface,.app-main .view-panel>.panel{margin-bottom:16px}
+.app-main button,.app-main .button{border-radius:10px;padding:9px 14px}
+.app-main button.primary,.app-main .button.primary{font-weight:700;box-shadow:0 2px 8px rgba(37,99,235,.25)}
+.app-main .nav-item{border-radius:10px;padding:10px 12px}
+.app-main .chip-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.app-main .chip-tab{border:1px solid #cbd5e1;background:#fff;color:#1e293b;border-radius:999px;padding:7px 14px;font-size:13.5px;cursor:pointer}
+.app-main .chip-tab[aria-selected="true"]{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:700}
+.app-main .queue-tab{border-radius:999px;padding:8px 14px}
+.app-main .queue-row{padding:12px 8px}
+.app-main .stat{border-radius:12px;padding:12px 8px}
