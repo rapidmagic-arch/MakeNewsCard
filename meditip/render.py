@@ -100,7 +100,7 @@ def list_html(items,group,final=False):
         label=txt(x.get('published_at') or '날짜 미확인') if group=='mfds' else txt(source_name(x))
         res.append('<span style="display:block;padding:2px 0;line-height:1.45;font-size:12px;overflow-wrap:anywhere" data-record-id="'+txt(x['id'])+'">'
                    +label+'　'+link(x)+'</span>')
-    return ''.join(res) or ('' if final else '<span style="color:#8a5962;font-size:12px">확인된 수록 자료 없음 (수집 완료 여부 별도 확인)</span>')
+    return ''.join(res)
 
 def group_html(rows,group,final=False):
     parts=[]
@@ -111,15 +111,9 @@ def group_html(rows,group,final=False):
     for key in keys:
         items=([x for x,section in mfds_items if section==key] if group=='mfds'
                else [x for x in rows if x['include_detail'] and effective(x,'section')==key])
-        if final and not items: continue
+        if not items: continue
         parts.append('<span style="display:block;margin:15px 0 7px;color:#2980b9;font-size:16px;font-weight:bold">'+txt(GROUPS[key])+'</span>')
         parts.append(list_html(items,group,final))
-    if group=='industry' and not final:
-        candidates=[x for x in rows if x['source_group']=='industry']
-        if candidates and not any(x['include_detail'] for x in candidates):
-            parts.insert(0,'<span style="display:block">언론기사 후보 '+str(len(candidates))+'건이 있지만 상세 수록으로 선택되지 않았어. 편집 화면에서 수록 여부와 섹션을 확인해.</span>')
-        elif not candidates:
-            parts.insert(0,'<span style="display:block">이 회차에 등록된 언론기사 후보가 없어. 수집 상태를 확인해 (전체 0건 의미 아님).</span>')
     return ''.join(parts)
 
 def approval_table(items,kind,final=False):
@@ -162,7 +156,7 @@ def top_output_rows(rows, target):
 
 def top_table(items):
     items=list(unique_for_display(items))
-    if not items:return '<p style="padding:16px;color:#8a5962;font-size:13px">주요 뉴스 선정 대기</p>'
+    if not items:return ''
     result=['<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="border-collapse:collapse">']
     for i in range(0,len(items),2):
         result.append('<tr>')
@@ -247,8 +241,6 @@ def render(con,edition_id,template_path,final=False,preview=False,template_id=No
                 if kind=='treatment':
                     node.append(BeautifulSoup('<p style="color:#2980b9;font-weight:bold"><a style="color:inherit" href="'+escape(approval_search_url('treatment',edition['period_start'],edition['period_end']),quote=True)+'">치료목적 사용승인</a></p>','html.parser'))
                 node.append(BeautifulSoup(approval_table(selected_rows,kind,publish_view),'html.parser'))
-        if not node.get_text(strip=True) and not publish_view:
-            node.string='등록된 승인·허가 자료 없음'
     for slot, heading in (('company-heading','이번 호 Meditip 주요 소식'),
                           ('industry-heading','한 주간 제약 산업 및 제도 업데이트 ('+edition['period_start']+' ~ '+edition['period_end']+')')):
         node=soup.select_one('[data-heading-slot="'+slot+'"]')

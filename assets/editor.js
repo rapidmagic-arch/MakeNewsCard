@@ -256,8 +256,19 @@ function render(){
  $('editionScope').textContent='날짜 미확인 '+(db.undated_count||0)+'건 · 기간 밖 '+(db.out_of_period_count||0)+'건';$('editionScope').hidden=!(db.undated_count||db.out_of_period_count);
  $('target').value=db.edition.top_target;
  const outputIds=new Set(db.top_output_ids||[]), outputKnown=Array.isArray(db.top_output_ids);
- $('previewTopState').textContent=outputKnown?'주요 뉴스 '+outputIds.size+'건 출력 · 후보 '+top.length+'건 · 상한 '+db.edition.top_target+'건':'이전 확정본 · TOP 건수 미확인';
  const media=all.filter(x=>x.source_group==='industry'), analysed=media.filter(hasAi);
+ $('previewTopState').innerHTML=outputKnown
+  ?'<div class="stat preview-top-card is-output"><b>'+outputIds.size+'건</b><small>주요 뉴스 출력</small></div>'
+   +'<div class="stat preview-top-card"><b>'+top.length+'건</b><small>TOP 후보</small></div>'
+   +'<div class="stat preview-top-card is-cap"><b>'+db.edition.top_target+'건</b><small>출력 상한</small></div>'
+  :'<div class="stat preview-top-card"><b>미확인</b><small>이전 확정본 · TOP 건수</small></div>';
+ const emptyNotes=[];
+ if(media.length&&!media.some(x=>x.include_detail))emptyNotes.push('언론기사 후보 '+media.length+'건이 있지만 상세 수록으로 선택된 기사가 없습니다. 편집 화면에서 수록 여부와 섹션을 확인해 주세요.');
+ if(outputKnown&&outputIds.size===0)emptyNotes.push('아직 주요 뉴스로 출력될 기사가 없습니다. TOP 후보를 선정해 주세요.');
+ if(!all.some(x=>x.include_detail))emptyNotes.push('확인된 수록 자료가 없습니다. 수집 완료 여부를 별도로 확인해 주세요.');
+ if(!all.some(x=>['clinical','treatment','drug'].includes(x.source_group)&&x.include_detail))emptyNotes.push('등록된 승인·허가 자료가 없습니다. 필요하면 자료 수집 화면에서 수집해 주세요.');
+ $('previewEmptyState').hidden=!emptyNotes.length;
+ $('previewEmptyState').innerHTML=emptyNotes.length?'<strong>확인해 주세요</strong><ul>'+emptyNotes.map(note=>'<li>'+esc(note)+'</li>').join('')+'</ul>':'';
  $('aiCounts').textContent='언론기사 '+media.length+'건 · GPT 분석 '+analysed.length+'건 · GPT 추천 '+analysed.filter(isSuggested).length+'건 · 미분석 '+(media.length-analysed.length)+'건';
  $('targetHint').textContent='후보 '+top.length+'건 · 실제 출력 '+outputIds.size+'건 · 예비 '+(top.length-outputIds.size)+'건 / 출력 상한 '+db.edition.top_target+'건';
  if(!outputKnown)$('targetHint').textContent='이전 확정본 · 실제 출력은 보존된 HTML에서 확인해.';

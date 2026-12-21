@@ -53,7 +53,7 @@ with sync_playwright() as p:
     assert page.locator('#top .rankrow').count()==count+1
     assert page.locator('.queue-row.active .tag-top').inner_text()=='TOP 1 · 출력'
     page.locator('[data-view=preview]').click()
-    assert '주요 뉴스 1건 출력' in page.locator('#previewTopState').inner_text()
+    assert '주요 뉴스 출력' in page.locator('#previewTopState').inner_text() and '1건' in page.locator('#previewTopState').inner_text()
     assert not err,err
     browser.close()
 print('Browser smoke PASS: 7 sample records and 1 explicit TOP selection')
