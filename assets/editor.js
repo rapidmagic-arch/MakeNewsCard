@@ -483,7 +483,8 @@ $('saveBranding').addEventListener('click',async()=>{$('saveBranding').disabled=
 $('openManagedFiles').addEventListener('click',async()=>{try{await api('/api/files/open',{});$('managedFilesStatus').textContent='탐색기 실행 요청 완료 · 창이 보이지 않으면 경로를 복사해 직접 열어 주세요.'}catch(e){$('managedFilesStatus').textContent=e.message}});
 $('copyManagedPath').addEventListener('click',async()=>{const path=$('managedFilesPath').textContent;try{await navigator.clipboard.writeText(path);$('managedFilesStatus').textContent='경로 복사 완료 · 탐색기 주소창에 붙여넣으세요.'}catch(e){const range=document.createRange();range.selectNodeContents($('managedFilesPath'));window.getSelection().removeAllRanges();window.getSelection().addRange(range);$('managedFilesStatus').textContent='경로 선택 완료 · Ctrl+C로 복사하세요.'}});
 async function loadSettings(){const r=await fetch('/api/settings');if(!r.ok)throw Error('설정 조회 실패');const j=await r.json();
- $('settingSources').innerHTML=j.sources.map(s=>'<div>'+esc(s.group==='mfds'?'식약처':'언론')+' · '+esc(s.key)+' <span class="muted">'+esc(s.url)+'</span></div>').join('');
+ $('settingSources').innerHTML=j.sources.map(s=>'<div class="source-url-row"><span>'+esc(s.group==='mfds'?'식약처':'언론')+' · '+esc(sourceLabel[s.key]||s.key)+'</span><input type="url" data-source-url="'+esc(s.key)+'" value="'+esc(s.url)+'" aria-label="'+esc(s.key)+' 주소"><button type="button" data-source-save="'+esc(s.key)+'">저장</button></div>').join('')
+  +'<p class="status" id="sourceUrlStatus" role="status"></p>';
  reviewGroups=j.review_groups||[];renderReviewGroups();showBranding(j.branding||{});
  $('managedFilesPath').textContent=j.managed_files?.root||'관리 경로 미확인';$('openManagedFiles').disabled=!j.managed_files?.can_open;$('copyManagedPath').disabled=!j.managed_files?.root;
  aiReady=Boolean(j.ai_api_available);
@@ -572,4 +573,19 @@ document.addEventListener('click',e=>{
  if(go==='preview'){openView('preview');return}
  queueKind=go;selectedIds.clear();pageIndex=0;cardIndex=0;render();
  document.getElementById('queueTabs')?.scrollIntoView({block:'nearest'});
+});
+
+/* ui-friendly-flow: 수집원 주소 수정·저장 (config/sources.yaml 반영, 수집 화면 동기화) */
+document.addEventListener('click',async e=>{
+ const btn=e.target.closest('[data-source-save]');if(!btn)return;
+ const key=btn.dataset.sourceSave;
+ const input=document.querySelector('[data-source-url="'+key+'"]');
+ const status=$('sourceUrlStatus');
+ btn.disabled=true;
+ try{
+  await api('/api/settings/sources/save',{key,url:input.value.trim()});
+  await loadSources();
+  if(status)status.textContent='저장 완료 · 수집 화면과 실제 수집에 반영됩니다.';
+ }catch(err){if(status)status.textContent=err.message;}
+ finally{btn.disabled=false;}
 });
