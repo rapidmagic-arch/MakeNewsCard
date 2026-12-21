@@ -503,3 +503,9 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 .source-url-row{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
 .source-url-row span{min-width:170px;font-size:13px}
 .source-url-row input{flex:1;min-width:260px}
+
+/* ui-friendly-flow: 환경설정 탭 */
+.settings-tabs{display:flex;gap:7px;overflow:auto;border-bottom:1px solid #d7e3eb;padding:9px 0 13px;margin-bottom:12px;scrollbar-width:thin}
+.settings-tab{background:#f3f7fa;color:#385d78;border:1px solid #dae6ef;border-radius:10px;white-space:nowrap;padding:10px 13px;min-height:40px;cursor:pointer}
+.settings-tab[aria-selected=true]{background:#155887;border-color:#155887;color:white;font-weight:700}
+[data-settings-panel][hidden]{display:none}

@@ -145,9 +145,12 @@ with tempfile.TemporaryDirectory() as tmp:
         expect(page.locator('#collectionResults')).to_contain_text('다른 방식')
         page.screenshot(path=str(ROOT/'output'/'v012_approval_desktop.png'),full_page=True)
         page.locator('[data-view=settings]').click()
+        page.locator('[data-settings-tab=branding]').click()
         expect(page.locator('#brandingImages')).to_contain_text('MVP 이미지')
         expect(page.locator('#brandContact')).to_have_value('최서영')
+        page.locator('[data-settings-tab=files]').click()
         expect(page.locator('#managedFilesPath')).to_have_text(str(Path(tmp)/'files'))
+        page.locator('[data-settings-tab=branding]').click()
         expect(page.locator('#brandEmail')).to_have_value('sychoi@meditip.co.kr')
         assert page.locator('.brand-assets .file-drop').evaluate_all('els=>new Set(els.map(e=>e.getBoundingClientRect().height)).size')==1
         expect(page.locator('#copyManagedPath')).to_be_enabled()
@@ -223,6 +226,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert len(stored)==1 and stored[0].read_bytes()==frozen
         assert b'Browser-Drug' in frozen
         page.locator('[data-view=settings]').click()
+        page.locator('[data-settings-tab=branding]').click()
         page.locator('#brandContact').fill('Changed Contact')
         page.locator('#saveBranding').click()
         expect(page.locator('#brandingStatus')).to_contain_text('저장 완료')
@@ -231,6 +235,7 @@ with tempfile.TemporaryDirectory() as tmp:
         mobile=browser.new_page(viewport={'width':390,'height':844})
         mobile.goto(base)
         mobile.locator('[data-view=settings]').click()
+        mobile.locator('[data-settings-tab=branding]').click()
         expect(mobile.locator('#brandContact')).to_have_value('Changed Contact')
         assert mobile.evaluate('document.body.scrollWidth<=window.innerWidth+3')
         mobile.screenshot(path=str(ROOT/'output'/'v012_branding_mobile.png'),full_page=True)
