@@ -69,7 +69,7 @@ def test_live_treatment_persistence_and_mixed_mode(tmp_path):
         assert all(r['verification']=='official_public_list' for r in rows)
         assert all(json.loads(r['original_metadata'])['identity_method']=='public_fields_and_occurrence' for r in rows)
         html=render(con,'week',TEMPLATE,preview=True)
-        assert '치료목적 사용승인' in html and '방광암' in html
+        assert '치료목적 사용승인' in html and '티쎈트릭' in html  # 링크 리스트 출력: 제품명 제목 링크, 표의 대상질환명은 출력하지 않음
         with pytest.raises(ValueError,match='혼합'):
             ensure_single_approval_mode(con,'treatment',ed,'csv')
         with pytest.raises(ValueError,match='혼합'):
