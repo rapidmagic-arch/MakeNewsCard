@@ -103,7 +103,7 @@ def test_clinical_csv_import_and_table(tmp_path,testdb):
     assert import_approval_csv(testdb,f,'clinical')['imported']==1
     prepare(testdb,'test')
     html=render(testdb,'test',ROOT/'templates'/'892_slots_original.html')
-    assert '샘플의뢰자' in html and '변경승인' not in html # type stored, but not invented in required five columns
+    assert '시험 샘플 제목' in html and '샘플의뢰자' not in html # 승인·허가는 상세 표가 아니라 제목 링크 리스트로 출력
     assert '데이터 수집 연동 전' not in html
 
 
