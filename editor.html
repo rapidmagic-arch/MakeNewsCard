@@ -35,10 +35,10 @@
  <div class="actions issue-actions"><button id="newEdition" type="button">새 회차 생성·전환</button><span class="hint" id="activeEdition"></span></div><p id="editionSetupStatus" class="status" role="status" aria-live="polite"></p>
 </section>
 <section class="panel collector" aria-label="실제 자료 수집">
- <div class="section-header source-header"><h3>수집 사이트</h3><div class="actions source-toggle-actions"><button id="toggleMFDS" type="button" aria-pressed="false">식약처 전체 선택</button><button id="toggleMedia" type="button" aria-pressed="false">언론 전체 선택</button></div></div>
+ <div class="section-header source-header"><h3>수집 사이트</h3><div class="actions source-toggle-actions"><button id="toggleMFDS" type="button" aria-pressed="false">식약처 전체 선택</button><button id="toggleMedia" type="button" aria-pressed="false">언론 전체 선택</button><button id="toggleApproval" type="button" aria-pressed="false">승인·허가 전체 선택</button></div></div>
  <div id="sourceList" class="sources" aria-label="수집할 사이트 선택">수집 사이트 설정을 불러오는 중…</div>
- <label class="checkline"><input id="mediaRights" type="checkbox"> 언론사 공개 페이지 이용 조건을 확인했어 (언론사 수집 시 필요)</label>
- <details class="collect-advanced"><summary>고급 수집 설정</summary><div class="collector-grid" style="margin-top:12px">
+ <label class="checkline"><input id="mediaRights" type="checkbox" checked> 언론사 공개 페이지 이용 조건을 확인한 뒤 수집해 주세요 (언론사 수집 시 필요)</label>
+ <details class="collect-advanced" open><summary>수집 설정</summary><div class="collector-grid" style="margin-top:12px">
   <div><label for="colMethod">수집 방식</label><select id="colMethod"><option value="board">공개 목록</option><option value="rss">식약처 RSS (지원 사이트만)</option></select></div>
   <div><label for="colPages">최대 조회 페이지</label><input id="colPages" type="number" min="1" max="10" value="2"></div>
  </div></details>
@@ -56,6 +56,7 @@
 <p id="approvalStatus" class="status" role="status" aria-live="polite"></p></section>
 <section class="surface collection-log" aria-label="통합 수집 결과"><h3 class="help-title">수집 진행 및 결과 <span class="help-wrap"><button type="button" class="help-btn" id="collectionHelpBtn" aria-label="수집 결과 숫자 읽는 법 도움말" aria-expanded="false" aria-describedby="collectionHelpTip">?</button><span class="help-tip" id="collectionHelpTip" role="tooltip">결과 숫자는 이렇게 읽으면 됩니다.<br><b>새로 들어온 자료</b>: 이번에 처음 수집됨<br><b>이전과 같은 자료</b>: 내용이 그대로임<br><b>내용이 바뀐 자료</b>: 이전 수집과 달라짐<br><b>가져오지 못한 자료</b>: 수집 실패라 확인이 필요함</span></span></h3><p id="collectionState" class="status" role="status" aria-live="polite">대기</p><progress id="collectionProgress" value="0" max="1" aria-label="수집 진행률"></progress><div id="collectionResults" class="results collection-problems" aria-label="수집 결과 및 확인 사항" hidden></div></section><details class="surface secondary-tools"><summary>회차별 수집 이력</summary><div id="collectionSummary" class="hint"></div><div id="runs" class="hint"></div></details></section>
 <section class="view-panel" id="view-edit" hidden>
+<section class="surface review-process" aria-label="검토 진행 과정"><div id="reviewProcess"></div></section>
 <p class="guide"><b>2단계 · 기사 검토·편집</b> — 추천 후보부터 살펴보세요. 추가 검토 자료는 필요할 때만 펼쳐 볼 수 있어요.</p>
   <div class="review-heading">
     <div></div>
