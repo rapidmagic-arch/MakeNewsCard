@@ -18,7 +18,7 @@ for(const zone of document.querySelectorAll('[data-drop-input]')){
 for(const id of ['issueNumber','publicationDate'])$(id).addEventListener('input',()=>{publicationDirty=true});
 /* ui-friendly-flow: 실패 로그 캡처 (기본 꺼짐, 브라우저 localStorage 저장, 개인정보·키·토큰 제외) */
 const FAILURE_LOG_KEY='meditip.failure-log.v1';
-const failureTaskNames={'/api/collect':'수집 시작','/api/approval/collect':'승인·허가 수집','/api/approval/import':'승인·허가 CSV 등록','/api/ai/review':'GPT 분석','/api/ai/import':'GPT 분석 결과 등록','/api/confirm':'최종 확정','/api/edition/new':'회차 생성·전환','/api/settings/sources/save':'수집원 주소 저장','/api/review-groups/save':'추천 그룹 저장','/api/branding/save':'발행 환경 저장'};
+const failureTaskNames={'/api/collect':'수집 시작','/api/approval/collect':'승인·허가 수집','/api/approval/import':'승인·허가 CSV 등록','/api/ai/review':'GPT 분석','/api/ai/import':'GPT 분석 결과 등록','/api/confirm':'최종 확정','/api/edition/new':'회차 생성·전환','/api/settings/sources/save':'수집원 주소 저장','/api/review-groups/save':'추천 그룹 저장','/api/branding/save':'발행 환경 저장','/api/settings/directsend/save':'다이렉트센드 설정 저장'};
 function failureLogState(){try{return JSON.parse(localStorage.getItem(FAILURE_LOG_KEY)||'null')||{enabled:false,entries:[]}}catch(e){return{enabled:false,entries:[]}}}
 function saveFailureLogState(st){try{localStorage.setItem(FAILURE_LOG_KEY,JSON.stringify(st))}catch(e){}}
 function currentScreenName(){const nav=document.querySelector('.nav-item[aria-current="page"]');return {dashboard:'대시보드',collect:'자료 수집',edit:'기사 검토',preview:'미리보기·확정',settings:'환경설정'}[nav?.dataset.view]||'알 수 없음'}
@@ -564,6 +564,7 @@ async function loadSettings(){const r=await fetch('/api/settings');if(!r.ok)thro
   +'<p class="status" id="sourceUrlStatus" role="status"></p>';
  reviewGroups=j.review_groups||[];renderReviewGroups();showBranding(j.branding||{});
  $('managedFilesPath').textContent=j.managed_files?.root||'관리 경로 미확인';$('openManagedFiles').disabled=!j.managed_files?.can_open;$('copyManagedPath').disabled=!j.managed_files?.root;
+ const ds=j.directsend||{};$('dsUsername').value=ds.username||'';$('dsSenderName').value=ds.sender_name||'';$('dsSender').value=ds.sender||'';$('dsApiKey').value='';$('dsApiKey').placeholder=ds.key_configured?('저장됨 '+ds.key_masked+' · 바꾸려면 새 키 입력'):'발급받은 API 키 입력';$('dsStatus').textContent=ds.key_configured?'API 키 저장됨':'API 키 미설정';
  aiReady=Boolean(j.ai_api_available);
  $('runAi').disabled=!aiReady||db?.edition?.status==='confirmed'||lastAi==='running';
  $('settingAi').textContent=aiReady?'OPENAI_API_KEY 연결됨 · 유료 API 분석 가능':'OPENAI_API_KEY 미설정';
@@ -664,5 +665,19 @@ document.addEventListener('click',async e=>{
   await loadSources();
   if(status)status.textContent='저장 완료 · 수집 화면과 실제 수집에 반영됩니다.';
  }catch(err){if(status)status.textContent=err.message;}
+ finally{btn.disabled=false;}
+});
+
+
+/* ui-friendly-flow: 다이렉트센드 API 설정 저장 (키는 화면에 다시 표시하지 않음, 발송은 매뉴얼 확인 후 활성화) */
+document.addEventListener('click',async e=>{
+ if(e.target.id!=='dsSave')return;
+ const btn=$('dsSave'),status=$('dsStatus');btn.disabled=true;
+ try{
+  const r=await api('/api/settings/directsend/save',{username:$('dsUsername').value.trim(),api_key:$('dsApiKey').value.trim(),sender_name:$('dsSenderName').value.trim(),sender:$('dsSender').value.trim()});
+  $('dsApiKey').value='';
+  $('dsApiKey').placeholder=r.directsend.key_configured?('저장됨 '+r.directsend.key_masked+' · 바꾸려면 새 키 입력'):'발급받은 API 키 입력';
+  status.textContent='저장 완료'+(r.directsend.key_configured?' · API 키 저장됨':' · API 키 미설정');
+ }catch(err){status.textContent=err.message;}
  finally{btn.disabled=false;}
 });
