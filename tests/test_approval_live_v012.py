@@ -18,7 +18,7 @@ def fixture(kind):
 
 @pytest.mark.parametrize('kind,total,length',[('clinical',34,10),('treatment',4,4),('drug',23,10)])
 def test_observed_official_page(kind,total,length):
-    n,rows=parse_approval_page(fixture(kind),kind,START,END)
+    n,rows,skipped=parse_approval_page(fixture(kind),kind,START,END)
     assert n==total and len(rows)==length
     assert [r['number'] for r in rows]==list(range(1,length+1))
     assert all(r['title'] and r['approved'] and r['stable'] for r in rows)
@@ -91,3 +91,13 @@ def test_csv_first_blocks_live_and_default_branding(tmp_path):
         assert public_branding(con)['sample_contact']==default
         save_branding(con,{'contact_name':'','email':''})
         assert get_branding(con)['contact_name']==''
+
+
+def test_missing_date_or_title_row_is_skipped_not_fatal():
+    soup=BeautifulSoup(fixture('drug'),'html.parser')
+    rows=soup.select('tbody tr')
+    # 첫 행 허가일자, 둘째 행 제품명을 비워도 나머지 행은 수집된다.
+    rows[0].select('td')[3].clear()
+    rows[1].select('td')[1].clear()
+    total,records,skipped=parse_approval_page(str(soup),'drug',START,END)
+    assert total==23 and skipped==2 and len(records)==8

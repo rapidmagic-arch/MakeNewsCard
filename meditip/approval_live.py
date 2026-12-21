@@ -51,22 +51,23 @@ def parse_approval_page(content,kind,start,end):
             if table is not None:raise ValueError('조회 표가 중복되었습니다.')
             table=candidate
     if table is None:raise ValueError('공식 조회 표의 열 구조가 변경되었습니다.')
-    records=[]
+    records=[];skipped=0
     for tr in table.select('tbody tr'):
         cells=tr.find_all('td',recursive=False)
         if not cells:continue
         if len(cells)==1 and total==0 and cells[0].get('colspan'):continue
-        if len(cells)!=len(headers):raise ValueError('공식 조회 표의 행 구조가 변경되었습니다.')
+        if len(cells)!=len(headers):skipped+=1;continue
         for node in tr.select('.s-th,.th-title'):node.decompose()
         raw=dict(zip(headers,(clean(c) for c in cells)))
         try:number=int(raw.pop('순번').replace(',',''))
-        except ValueError:raise ValueError('공식 조회 순번이 올바르지 않습니다.')
+        except ValueError:skipped+=1;continue
         approved=norm_date(raw.get(date_field))
         cancel=norm_date(raw.get('취소/취하일자'))
-        if not approved or not raw.get(title_field):raise ValueError('승인 날짜 또는 제목 누락')
+        # 일부 행의 날짜·제목 누락으로 전체 수집을 중단하지 않는다.
+        if not approved or not raw.get(title_field):skipped+=1;continue
         within=start<=approved<=end
         if not within and not (kind=='drug' and cancel and start<=cancel<=end):
-            raise ValueError('요청 기간 외 자료가 반환되었습니다.')
+            skipped+=1;continue
         href=''
         for anchor in cells[headers.index(title_field)].select('a[href]'):
             link=urljoin(ROOT,anchor['href'])
@@ -75,39 +76,38 @@ def parse_approval_page(content,kind,start,end):
         query=parse_qs(urlsplit(href).query)
         if kind=='clinical':
             stable=':'.join(query.get(k,[''])[0] for k in ('clinicExamSeq','clinicExamNo','receiptNo'))
-            if not stable.strip(':'):raise ValueError('임상시험 원본 식별자 누락')
+            if not stable.strip(':'):skipped+=1;continue
         elif kind=='drug':
             stable=query.get('itemSeq',[''])[0]
-            if not stable:raise ValueError('의약품 원본 식별자 누락')
+            if not stable:skipped+=1;continue
         else:
             # No public event number: retain identical-row multiplicity and expose derived identity.
             stable=hashlib.sha256(json.dumps(raw,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
         records.append(dict(number=number,raw=raw,approved=approved,within=within,stable=stable,
                             href=href,title=raw[title_field],section=section))
-    if (total==0 and records) or (total>0 and not records):raise ValueError('조회 건수와 행 불일치')
-    return total,records
+    if total==0 and records:raise ValueError('공식 조회 건수와 실제 행이 맞지 않습니다. 잠시 후 다시 시도해 주세요.')
+    return total,records,skipped
 
 def fetch_approval(kind,start,end,session=None):
     if kind not in SPECS:raise ValueError('Unknown approval category')
     own=session is None
     session=session or requests.Session()
-    all_rows=[];expected=None
+    all_rows=[];expected=None;skipped_total=0;seen=0
     try:
         for page in range(1,MAX_PAGES+1):
             url=approval_url(kind,start,end,page)
             response=get(session,url,DOMAIN)
-            total,rows=parse_approval_page(response.content,kind,start,end)
+            total,rows,skipped=parse_approval_page(response.content,kind,start,end);skipped_total+=skipped
             if expected is None:expected=total
             if total!=expected:raise ValueError('페이지 사이 공식 조회 건수가 바뀌었습니다.')
-            if [x['number'] for x in rows]!=list(range(len(all_rows)+1,len(all_rows)+len(rows)+1)):
-                raise ValueError('페이지 순번이 연속되지 않습니다.')
+            seen+=len(rows)+skipped
             all_rows.extend(rows)
-            if len(all_rows)>total:raise ValueError('공식 조회 건수 초과')
-            if len(all_rows)==total:break
+            if seen>total:raise ValueError('공식 조회 건수보다 많은 행이 반환됐습니다. 잠시 후 다시 시도해 주세요.')
+            if seen==total:break
         else:raise ValueError('페이지 제한에 도달하여 전체 수집을 완료하지 못했습니다.')
     finally:
         if own:session.close()
-    return {'total':expected,'pages':page,'rows':all_rows,'query_url':approval_url(kind,start,end)}
+    return {'total':expected,'pages':page,'rows':all_rows,'skipped':skipped_total,'query_url':approval_url(kind,start,end)}
 
 def ensure_single_approval_mode(con,kind,edition,mode):
     other='official_csv_'+kind if mode=='live' else 'official_live_'+kind
@@ -135,4 +135,4 @@ def save_live_approval(con,kind,edition,result):
                                 'identity_method':'public_fields_and_occurrence' if kind=='treatment' else 'public_event_id'}),stats=stats)
         accepted+=1
     return {'records':accepted,'official_total':result['total'],'cancelled_only':cancelled,
-            'pages':result['pages'],'save_counts':stats,'query_url':result['query_url']}
+            'pages':result['pages'],'skipped':result.get('skipped',0),'save_counts':stats,'query_url':result['query_url']}

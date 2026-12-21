@@ -26,8 +26,11 @@ def test_actual_public_fixture_links(kind):
              published_at=first['approved'],url=approval_search_url(kind,START,END),
              original_metadata=json.dumps({'approval_row':first['raw'],'source_url':first['href']}))
     url,mode=resolve_source_link(row)
-    if kind in ('clinical','drug'):
+    if kind=='drug':
         assert mode=='detail' and url==first['href']
+    elif kind=='clinical':
+        # 상세 페이지는 점검 알림으로 막혀 있어 기간·제품 조건 검색 목록으로 연결한다.
+        assert mode=='search' and 'nexacroPageOpen' not in url
     else:
         assert mode=='search'
         assert query(url)['prductName']==[first['raw']['제품명']]

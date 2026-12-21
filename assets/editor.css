@@ -469,7 +469,7 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 /* ui-friendly-flow: 수집 결과 도움말 말풍선 */
 .app-main .help-title{display:flex;align-items:center;gap:8px}
 .app-main .help-wrap{position:relative;display:inline-flex}
-.app-main .help-btn{width:22px;height:22px;min-width:22px;aspect-ratio:1/1;padding:0;margin:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#475569;font-size:13px;font-weight:700;line-height:1;cursor:pointer}
+.app-main .help-btn{width:22px;height:22px;min-width:22px;min-height:22px;max-height:22px;flex:0 0 22px;aspect-ratio:1/1;padding:0;margin:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#475569;font-size:13px;font-weight:700;line-height:1;cursor:pointer}
 .app-main .help-btn:hover,.app-main .help-btn:focus-visible{border-color:#2563eb;color:#2563eb;outline:2px solid rgba(37,99,235,.35);outline-offset:2px}
 .app-main .help-tip{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%) translateY(4px);width:max-content;max-width:min(340px,80vw);background:#1e293b;color:#f8fafc;font-size:13px;font-weight:400;line-height:1.7;padding:12px 14px;border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,.28);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s ease,transform .15s ease,visibility .15s;z-index:40}
 .app-main .help-tip::after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:7px solid transparent;border-top-color:#1e293b;border-bottom:0}

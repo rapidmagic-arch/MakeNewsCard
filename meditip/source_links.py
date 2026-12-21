@@ -57,7 +57,9 @@ def resolve_source_link(row):
     except (TypeError,ValueError):meta={}
     if not isinstance(meta,dict):meta={}
     # Trust only actual captured, allowlisted detail URLs; CSV fields are not verified IDs.
-    if key.startswith('official_live_'):
+    # Clinical detail pages currently show a 점검 안내 alert instead of the record;
+    # link to the period/product search list, which is viewable.
+    if key.startswith('official_live_') and kind!='clinical':
         detail=_official_detail(meta.get('source_url'),kind) or _official_detail(original,kind)
         if detail:return detail,'detail'
     raw=meta.get('approval_row') or meta.get('csv_row') or {}

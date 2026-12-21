@@ -201,7 +201,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         linked+=len(after-before)
                     outcome={'source':key,'status':'success',**detail}
                 except Exception as exc:
-                    error=type(exc).__name__+': '+str(exc)[:220]
+                    error=(str(exc) if isinstance(exc,ValueError) else '공식 사이트 조회 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.')[:220]
                     with connect(db_path) as con:
                         ed=get_edition(con,edition)
                         log_run(con,key,ed['period_start'],ed['period_end'],'failed',0,0,
@@ -345,7 +345,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         groups=list_groups(con)
                         branding=public_branding(con)
                     editorial=yaml.safe_load(editorial_path.read_text(encoding='utf8'))
-                    self._json({'sources':[{'key':v['key'],'group':v['group'],'url':v['url']} for v in configured.values()],
+                    self._json({'sources':[{'key':v['key'],'group':v['group'],'url':v['url'],'label':v.get('label','')} for v in configured.values()],
                                 'interest_terms':editorial.get('interest_terms',[]),
                                 'industry_section_keywords':editorial.get('industry_section_keywords',{}),
                                 'review_groups':groups,'branding':branding,'managed_files':managed.info(),
@@ -363,7 +363,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                 if p == '/api/sources':
                     self._json({'sources': [{
                         'key': x['key'], 'group': x['group'], 'method': x['method'],
-                        'url': x['url'], 'rss_available': bool(x.get('rss_id')),
+                        'url': x['url'], 'label': x.get('label',''), 'rss_available': bool(x.get('rss_id')),
                         'rights_check_required': bool(x.get('rights_check_required'))
                     } for x in configured.values()]})
                     return
@@ -676,7 +676,41 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         sources_path.write_text(text2,encoding='utf8')
                         configured[key]['url']=url
                         self._json({'ok':True,'key':key,'url':url,
-                                    'sources':[{'key':v['key'],'group':v['group'],'url':v['url']} for v in configured.values()]})
+                                    'sources':[{'key':v['key'],'group':v['group'],'url':v['url'],'label':v.get('label','')} for v in configured.values()]})
+                        return
+                    if p in ('/api/settings/sources/add','/api/settings/sources/delete'):
+                        text=sources_path.read_text(encoding='utf8')
+                        if p.endswith('/add'):
+                            name,url,group=obj.get('name'),obj.get('url'),obj.get('group')
+                            if group not in ('mfds','industry') or not isinstance(name,str) or not name.strip() or len(name.strip())>60 or not isinstance(url,str):
+                                raise ValueError('수집원 이름과 구분, 주소를 확인해 주세요.')
+                            name,url=name.strip(),url.strip()
+                            parsed=urlsplit(url)
+                            if parsed.scheme not in ('http','https') or not parsed.hostname or parsed.username or parsed.password or '"' in url or '"' in name:
+                                raise ValueError('주소는 http:// 또는 https:// 로 시작하는 올바른 URL이어야 합니다.')
+                            if any(v['url']==url for v in configured.values()):
+                                raise ValueError('이미 등록된 주소입니다.')
+                            base='custom_'+re.sub(r'[^a-z0-9]+','_',parsed.hostname.lower()).strip('_')
+                            key=base;seq=2
+                            while key in configured:key=f'{base}_{seq}';seq+=1
+                            extra=', html_section: "mfds.notices"' if group=='mfds' else ', rights_check_required: true'
+                            line=f'      - {{key: "{key}", label: "{name}", url: "{url}"{extra}}}\n'
+                            marker='  industry:\n' if group=='mfds' else '    html_sections:'
+                            if marker not in text:raise ValueError('config/sources.yaml 구조를 확인해 주세요.')
+                            text=text.replace(marker,line+marker,1)
+                            spec={'key':key,'label':name,'url':url,'group':group,
+                                  'method':'mfds_board' if group=='mfds' else 'public_list',
+                                  'html_section':'mfds.notices' if group=='mfds' else 'industry.unclassified'}
+                            if group=='industry':spec['rights_check_required']=True
+                            sources_path.write_text(text,encoding='utf8');configured[key]=spec
+                        else:
+                            key=obj.get('key')
+                            if key not in configured:raise ValueError('삭제할 수집원을 찾지 못했습니다.')
+                            pattern=re.compile(r'^[^\n]*key:\s*"'+re.escape(key)+r'"[^\n]*\n',re.M)
+                            text2,count=pattern.subn('',text,count=1)
+                            if count!=1:raise ValueError('config/sources.yaml에서 해당 수집원을 찾지 못했습니다.')
+                            sources_path.write_text(text2,encoding='utf8');configured.pop(key)
+                        self._json({'ok':True,'sources':[{'key':v['key'],'group':v['group'],'url':v['url'],'label':v.get('label','')} for v in configured.values()]})
                         return
                     if p == '/api/settings/directsend/save':
                         self._json({'ok':True,'directsend':_save_directsend_settings(workspace,obj)})
