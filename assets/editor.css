@@ -463,3 +463,5 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 .app-main .queue-tab{border-radius:999px;padding:8px 14px}
 .app-main .queue-row{padding:12px 8px}
 .app-main .stat{border-radius:12px;padding:12px 8px}
+
+.app-main .button.is-disabled{opacity:.45;pointer-events:none;cursor:not-allowed}
