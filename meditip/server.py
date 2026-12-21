@@ -23,7 +23,7 @@ from .db import connect, edition_rows, ensure_edition, get_edition, log_run
 from .edition import prepare, set_top_order, update_decision, bulk_industry, import_ai, repair_medicaltimes_metadata
 from .render import render
 from .mail_templates import TEMPLATES, validate_template_id
-from .workflow import require_draft, confirm, confirmed_html, confirm_details, week_label
+from .workflow import require_draft, confirm, confirmed_html, confirm_details, week_label, normalize_issue_number, issue_number_in_use
 from .ai_review import review_payload, analyze, ask, configured as ai_configured
 from .app_config import load_project_env
 from .ui_assets import read_editor
@@ -592,9 +592,9 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         require_draft(con,active['edition'])
                         number=obj.get('issue_number') or None
                         published=obj.get('publication_date') or None
-                        if number is not None and (not isinstance(number,str) or not re.fullmatch(r'[0-9A-Za-z가-힣_-]{1,30}',number)):
-                            raise ValueError('Invalid issue number')
-                        if number and con.execute('SELECT 1 FROM editions WHERE issue_number=? AND id<>?',(number,active['edition'])).fetchone():
+                        if number is not None:
+                            number=normalize_issue_number(number)
+                        if number and issue_number_in_use(con,number,active['edition']):
                             raise ValueError('Issue number already in use')
                         if published is not None:
                             if not isinstance(published,str) or date.fromisoformat(published).isoformat()!=published:
