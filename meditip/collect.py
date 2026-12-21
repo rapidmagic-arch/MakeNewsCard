@@ -133,6 +133,30 @@ def parse_medicaltimes_list(content,base,section):
     return list(out.values())
 
 
+
+def medicaltimes_next_url(content,current_url,seen_urls):
+    """Follow the list page's own pagination links; do not guess parameter names."""
+    soup=BeautifulSoup(content,'html.parser')
+    candidates=[]
+    for a in soup.find_all('a',href=True):
+        href=urljoin(current_url,a['href']);u=urlsplit(href)
+        if u.scheme!='https' or u.hostname!='www.medicaltimes.com' or u.path!='/Main/News/List.html':
+            continue
+        if href in seen_urls or href==current_url:continue
+        label=' '.join(a.get_text(' ',strip=True).split())
+        q=dict(parse_qsl(u.query,keep_blank_values=True))
+        page_no=None
+        for k,v in q.items():
+            if k.lower() in ('page','pageno','page_no','pg','p') and v.isdecimal():
+                page_no=int(v);break
+        # Pagination anchors are numeric or next/last style labels.
+        if label.isdecimal() or label in ('다음','다음페이지','>','›','»','Next','next') or page_no is not None:
+            candidates.append((page_no if page_no is not None else 10**9,href))
+    if not candidates:return None
+    candidates.sort()
+    return candidates[0][1]
+
+
 def parse_medicaltimes_detail(content,url):
     """Verify only visible headline and explicitly labelled publication date."""
     from .metadata_quality import title_needs_review
@@ -245,15 +269,19 @@ def collect_source(con,spec,start,end,mode='board',max_pages=2,delay=1.1,session
             issues.append('RSS discovery only; list-page coverage must be checked independently')
         else:
             if not 1<=max_pages<=50:raise ValueError('max_pages must be 1..50')
-            for page in range(1,max_pages+1):
+            page_limit=30 if key=='medicaltimes' else max_pages
+            next_url=spec['url'];seen_urls=set()
+            for page in range(1,page_limit+1):
                 url=(mfds_list_url(spec['url'],page,start,end) if grp=='mfds'
-                     else spec['url'])
-                if grp=='industry' and page>1:
-                    break # pagination shape remains unverified
+                     else next_url)
+                if grp=='industry' and key!='medicaltimes' and page>1:
+                    break # pagination shape remains unverified for other media
+                if url in seen_urls:break
+                seen_urls.add(url)
                 r=get(session,url,domain);pages+=1
                 rows=parse_public_list(r.content,r.url,key,grp,spec.get('html_section','industry.unclassified'))
                 if not rows:
-                    issues.append(f'No article links parsed on page {page}; selector needs validation')
+                    issues.append(f'확인 필요: {page}페이지에서 기사 목록을 읽지 못했습니다. 사이트 구조 확인이 필요합니다.')
                     break
                 fresh=0
                 for item in rows:
@@ -266,6 +294,19 @@ def collect_source(con,spec,start,end,mode='board',max_pages=2,delay=1.1,session
                     if identity in seen:
                         duplicate_rows+=1;continue
                     seen.add(identity);records.append(item);fresh+=1
+                dated=[x['published_at'] for x in rows if x['published_at']]
+                if key=='medicaltimes':
+                    # Stop once the whole page is older than the period: normal end.
+                    if dated and max(dated)<start:
+                        break
+                    nxt=medicaltimes_next_url(r.content,r.url,seen_urls)
+                    if nxt is None:
+                        if dated and min(dated)>=start:
+                            issues.append('확인 필요: 기간 안 기사가 더 있을 수 있으나 다음 페이지 링크를 찾지 못했습니다.')
+                        break
+                    next_url=nxt
+                    if page<page_limit:time.sleep(delay)
+                    continue
                 if not fresh:
                     issues.append(f'No new in-range records on page {page}; check pagination/date filtering')
                     break
@@ -292,9 +333,17 @@ def collect_source(con,spec,start,end,mode='board',max_pages=2,delay=1.1,session
                     issues.append('RSS comparison failed: '+type(exc).__name__)
             elif grp=='mfds':
                 audit['rss_crosscheck']={'status':'not_configured'}
+        if key=='medicaltimes' and not records and pages and status!='failed':
+            if any('확인 필요' in x for x in issues):
+                pass
+            elif undated:
+                issues.append('확인 필요: 날짜를 읽지 못한 기사가 있어 기간 안 기사인지 확정할 수 없습니다.')
+            else:
+                issues.append('정상 0건: 읽은 페이지에 수집 기간 안 기사가 없습니다.')
         if undated:issues.append(f'{undated} entries have no reliably parsed date; date coverage needs review')
     except Exception as exc:
-        issues.append(type(exc).__name__+': '+str(exc)[:260]);status='failed' if pages==0 else 'partial'
+        label='조회 실패: ' if key=='medicaltimes' and pages==0 else ''
+        issues.append(label+type(exc).__name__+': '+str(exc)[:260]);status='failed' if pages==0 else 'partial'
     # Preserve usable earlier pages even if a subsequent page or cross-check fails.
     stats={'new':0,'unchanged':0,'changed':0}
     item_ids=[save_item(con,item,stats=stats) for item in records]
