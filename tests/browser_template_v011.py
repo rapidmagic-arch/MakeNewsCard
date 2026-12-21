@@ -112,7 +112,7 @@ with tempfile.TemporaryDirectory() as tmp:
         page.locator('[data-view=collect]').click()
         expect(page.locator('[data-source=press]')).not_to_be_checked()
         expect(page.locator('[data-source=dailypharm]')).to_be_checked()
-        expect(page.locator('#mediaRights')).not_to_be_checked()
+        expect(page.locator('#mediaRights')).to_be_checked()  # ui-friendly-flow: 이용조건 기본 체크
         # ui-friendly-flow: 승인·허가 수집·CSV 영역은 접힌 고급 영역 안에 있고 원문 링크만 기본 노출된다.
         expect(page.locator('.approval-controls')).to_be_hidden()
         expect(page.locator('.upload-block')).to_be_hidden()
@@ -190,7 +190,7 @@ with tempfile.TemporaryDirectory() as tmp:
         page.locator('#closeDetail').click()
         page.locator('#group').select_option('all')
         page.locator('[data-view=preview]').click()
-        expect(frame.locator('[data-approval-slot="clinical"]')).to_contain_text('방광암')
+        expect(frame.locator('[data-approval-slot="clinical"]')).to_contain_text('티쎈트릭')  # 링크 리스트 출력이라 표의 대상질환명은 나오지 않는다
         expect(frame.locator('[data-publication-slot]')).to_contain_text('발행일 2026-11-25')
         expect(frame.locator('[data-contact-slot]')).to_contain_text('Browser Test Contact')
         expect(frame.locator('[data-image-slot="banner"] img')).to_have_js_property('naturalWidth',1600)

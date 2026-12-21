@@ -85,16 +85,20 @@ with sync_playwright() as pl:
     assert page.locator('.issue-setup #newEditionTitle').count()==1
     assert page.locator('.issue-setup #newEdition').count()==1
     page.locator('#toggleMFDS').click()
-    assert page.locator('#sourceList input:checked').count()==8
+    assert page.locator('#sourceList [data-source]:checked').count()==8
     assert page.locator('#toggleMFDS').get_attribute('aria-pressed')=='true'
     page.locator('#toggleMFDS').click()
-    assert page.locator('#sourceList input:checked').count()==0
+    assert page.locator('#sourceList [data-source]:checked').count()==0
     page.locator('#toggleMedia').click()
-    assert page.locator('#sourceList input:checked').count()==5
+    assert page.locator('#sourceList [data-source]:checked').count()==5
     page.locator('#toggleMedia').click()
-    assert page.locator('#sourceList input:checked').count()==0
+    assert page.locator('#sourceList [data-source]:checked').count()==0
     page.locator('#toggleMFDS').click()
-    assert page.locator('#sourceList input:checked').count()==8
+    assert page.locator('#sourceList [data-source]:checked').count()==8
+    # ui-friendly-flow: 승인·허가 3종도 수집 사이트 체크 항목이며 기본 선택 상태다.
+    assert page.locator('#sourceList [data-approval]:checked').count()==3
+    page.locator('#toggleApproval').click()
+    assert page.locator('#sourceList [data-approval]:checked').count()==0
     # Prevent confusing HTTP 400 when the date picker does not match the active edition.
     page.locator('#colStart').fill('2026-11-23')
     page.locator('#colEnd').fill('2026-11-29')
@@ -105,7 +109,7 @@ with sync_playwright() as pl:
     assert '회차 기간' in page.locator('#collectionResults').inner_text()
     page.locator('#colStart').fill('2026-11-16')
     page.locator('#colEnd').fill('2026-11-22')
-    page.locator('.collect-advanced summary').click()
+    assert page.locator('.collect-advanced').evaluate('el=>el.open')  # 수집 방식 옵션은 펼쳐져 있다
     page.locator('#colMethod').select_option('rss')
     page.locator('#startCollection').click()
     assert 'RSS가 설정되지 않은 사이트' in page.locator('#collectionResults').inner_text()
