@@ -199,7 +199,7 @@ def _page_param(query):
 
 def _list_current_page(soup,current_url):
     _,page_no=_page_param(urlsplit(current_url).query)
-    if page_no:return page_no
+    if page_no is not None:return page_no
     for el in soup.select('a.on,a.active,a.current,span.on,span.active,span.current,strong.on'):
         label=' '.join(el.get_text(' ',strip=True).split())
         if label.isdecimal():return int(label)
@@ -269,15 +269,17 @@ def list_next_url(content,current_url,seen_urls,page_fallback=False):
         if label.isdecimal():target=int(label)
         elif label in ('다음','다음페이지','>','›','»','Next','next'):target=None
         else:continue
-        if target is not None and target<=current:continue
         href=urljoin(current_url,a['href']);u=urlsplit(href)
         here=urlsplit(current_url)
         if u.scheme=='https' and u.hostname==here.hostname and u.path==here.path:
+            # href의 page 값이 실제 페이지 번호다. 메디칼타임즈는 0부터
+            # 시작해 표시 라벨 1이 page=0, 라벨 2가 page=1이다.
+            _,href_page=_page_param(u.query)
+            if href_page is not None:target=href_page
+            if target is not None and target<=current:continue
             merged=dict(parse_qsl(here.query,keep_blank_values=True))
             merged.update(dict(parse_qsl(u.query,keep_blank_values=True)))
             url=urlunsplit((u.scheme,u.netloc,u.path,urlencode(merged),''))
-            if target is None:
-                _,target=_page_param(u.query)
         else:
             if target is None:
                 numbers=re.findall(r'\d+',(a.get('onclick') or '')+' '+a['href'])
@@ -525,20 +527,19 @@ def mfds_rss_records(session,spec,domain):
     return records,feeds
 
 
-def normalize_start_url(url):
-    """Industry list scans start at page 1, never page 0.
+def normalize_start_url(url,key=None):
+    """메디칼타임즈 목록은 page=0이 1페이지, page=1이 2페이지다.
 
-    A saved source URL can carry page=0 (medicaltimes); requesting it
-    wastes a slow round-trip and can repeat the first page. Rewrite a
-    zero page parameter to 1, keeping every other parameter.
+    저장된 주소가 page=1이면 첫 페이지를 건너뛰므로 시작 페이지를
+    0으로 맞춘다. 다른 수집원의 주소는 그대로 둔다.
     """
+    if key!='medicaltimes':
+        return url
     base=urlsplit(url)
     query=dict(parse_qsl(base.query,keep_blank_values=True))
-    name,page_no=_page_param(base.query)
-    if name and page_no==0:
-        query[name]='1'
-        return urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
-    return url
+    name,_=_page_param(base.query)
+    query[name or 'page']='0'
+    return urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
 
 
 def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_SOURCE,delay=0.3,session=None,edition_id=None):
@@ -575,7 +576,7 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
             if truncated:issues.append(cap_issue)
             issues.append('RSS discovery only; list-page coverage must be checked independently')
         else:
-            next_url=normalize_start_url(_known_list_url(spec));seen_urls=set();prev_signature=None
+            next_url=normalize_start_url(_known_list_url(spec),key);seen_urls=set();prev_signature=None
             for page in range(1,MAX_SCAN_PAGES+1):
                 url=(mfds_list_url(spec['url'],page,start,end) if grp=='mfds'
                      else next_url)

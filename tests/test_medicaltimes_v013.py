@@ -123,8 +123,20 @@ def test_list_date_formats():
     assert norm_date('2026.12.20')=='2026-12-20'
     assert norm_date('2026년 12월 20일')=='2026-12-20'
 
-def test_start_url_page_zero_normalized_to_one():
+def test_start_url_medicaltimes_starts_at_page_zero():
+    # 메디칼타임즈는 page=0이 1페이지, page=1이 2페이지다.
     from meditip.collect import normalize_start_url
-    url='https://www.medicaltimes.com/Main/News/List.html?page=0&MainCate=&keyword='
-    assert normalize_start_url(url)=='https://www.medicaltimes.com/Main/News/List.html?page=1&MainCate=&keyword='
-    assert normalize_start_url(url.replace('page=0','page=1'))==url.replace('page=0','page=1')
+    url='https://www.medicaltimes.com/Main/News/List.html?page=1&MainCate=&keyword='
+    assert normalize_start_url(url,'medicaltimes')==url.replace('page=1','page=0')
+    assert normalize_start_url(url.replace('page=1','page=0'),'medicaltimes')==url.replace('page=1','page=0')
+    assert normalize_start_url(url)==url  # 다른 수집원은 그대로
+
+def test_next_url_zero_based_pagination():
+    # 표시 라벨 1..10이 page=0..9에 대응한다. 현재 page=0 다음은 page=1.
+    html=''.join(
+        f'<a href="https://www.medicaltimes.com/Main/News/List.html?page={n-1}">{n}</a>'
+        for n in range(1,11))
+    current=FULL.format(n=0)
+    assert medicaltimes_next_url(html,current,{current})==FULL.format(n=1)
+    current=FULL.format(n=1)
+    assert medicaltimes_next_url(html,current,{current})==FULL.format(n=2)
