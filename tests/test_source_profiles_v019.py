@@ -33,6 +33,13 @@ def test_start_urls_are_list_addresses_not_homepages():
     assert by_key['kpanews']['pagination'] == 'load_more_page'
     assert by_key['yakup']['pagination'] == 'offset_num_start'
     assert by_key['medicaltimes']['parse'] == 'medicaltimes_card'
+    # 환경설정 필드에 보이는 주소가 실제 수집 시작 주소와 같아야 한다.
+    assert by_key['medicaltimes']['url'] == (
+        'https://www.medicaltimes.com/Main/News/List.html?page=1&MainCate=&SubCate='
+        '&News_Level=&SectionTop=&ReporterID=&TargetDate=&keyword=')
+    editor_js = (ROOT / 'assets' / 'editor.js').read_text(encoding='utf8')
+    assert "'load_more_page':'더보기 data-page'" in editor_js
+    assert '더보기 → page 증가' not in editor_js
     assert all(s['pagination'] == 'server_period_page'
                for s in source_specs(CONFIG) if s['group'] == 'mfds')
 
