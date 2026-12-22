@@ -54,6 +54,9 @@ window.fetch = async function(path, opts){
      window.__collectCalls++;
      window.__job={state:'finished',processed:body.sources.length,total:body.sources.length,
        results:body.sources.map(k=>({source:k,status:'partial',records:2,pages:1,issues:['offline mock']}))};
+     window.__seed.runs=body.sources.map(k=>({source_key:k,status:'partial',records_seen:2,
+       finished_at:'2026-11-22T00:00:00+00:00',
+       detail:JSON.stringify({save_counts:{new:2,unchanged:0,changed:0},issues:[]})}));
      data=window.__job;
    } else if(path==='/api/edition/new') {
      window.__seed.edition={...window.__seed.edition,id:'mock-new',period_start:body.start,period_end:body.end};
@@ -120,6 +123,15 @@ with sync_playwright() as pl:
     assert '수집 작업 종료' in page.locator('#collectionState').inner_text()
     assert page.locator('#collectionResults').is_hidden()  # 2 records/source, partial is not an error log
     assert '발견 16건' in page.locator('#collectionState').inner_text()
+    # 최종 수집 결과: 실행한 모든 수집원의 건수가 남는다.
+    page.wait_for_function("document.querySelectorAll('#finalCollectionResults .collection-result-row').length===8")
+    final=page.locator('#finalCollectionResults')
+    assert '최종 수집 결과' in page.locator('.final-collection').inner_text()
+    assert '공무원지침서' in final.inner_text() and '공고' in final.inner_text()
+    assert '발견 2건' in final.inner_text() and '신규 2건' in final.inner_text()
+    assert '기존 동일 0건' in final.inner_text() and '변경 0건' in final.inner_text()
+    assert '실패 0건' in final.inner_text()
+    assert '귀속' not in page.locator('.final-collection').inner_text()
     page.evaluate("""() => showCollection({state:'finished',processed:3,total:3,results:[
       {source:'press',status:'partial',records:6,pages:2,issues:['Page coverage unverified']},
       {source:'guides_staff',status:'partial',records:0,pages:1,issues:['No article links parsed']},

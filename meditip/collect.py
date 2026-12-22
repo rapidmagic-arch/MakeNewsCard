@@ -68,6 +68,10 @@ def source_profile(spec):
 
 def norm_date(text):
     if not text:return None
+    km=re.search(r'(20\d\d)년\s*(\d{1,2})월\s*(\d{1,2})일',text)
+    if km:
+        try:return datetime(int(km.group(1)),int(km.group(2)),int(km.group(3))).date().isoformat()
+        except ValueError:return None
     m=DATE_RE.search(text)
     if m:
         try: return datetime.strptime(re.sub(r'[./]','-',m.group(1)),'%Y-%m-%d').date().isoformat()
@@ -221,6 +225,20 @@ def _list_form_url(soup,current_url,target):
     return urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
 
 
+def _page_query_url(current_url,target):
+    """Next page from the current URL itself, keeping its other parameters.
+
+    Medicaltimes list URLs carry page plus MainCate/SubCate/News_Level/
+    SectionTop/ReporterID/TargetDate/keyword; when JS pagination cannot be
+    rebuilt from form fields, only the page value changes.
+    """
+    base=urlsplit(current_url)
+    query=dict(parse_qsl(base.query,keep_blank_values=True))
+    name,_=_page_param(base.query)
+    query[name or 'page']=str(target)
+    return urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
+
+
 def list_next_url(content,current_url,seen_urls):
     """Follow the list page's own pagination; never guess parameter names.
 
@@ -241,7 +259,9 @@ def list_next_url(content,current_url,seen_urls):
         href=urljoin(current_url,a['href']);u=urlsplit(href)
         here=urlsplit(current_url)
         if u.scheme=='https' and u.hostname==here.hostname and u.path==here.path:
-            url=href
+            merged=dict(parse_qsl(here.query,keep_blank_values=True))
+            merged.update(dict(parse_qsl(u.query,keep_blank_values=True)))
+            url=urlunsplit((u.scheme,u.netloc,u.path,urlencode(merged),''))
             if target is None:
                 _,target=_page_param(u.query)
         else:
@@ -249,8 +269,7 @@ def list_next_url(content,current_url,seen_urls):
                 numbers=re.findall(r'\d+',(a.get('onclick') or '')+' '+a['href'])
                 target=int(numbers[-1]) if numbers else None
             if target is None or target<=current:continue
-            url=_list_form_url(soup,current_url,target)
-            if url is None:continue
+            url=_list_form_url(soup,current_url,target) or _page_query_url(current_url,target)
         if url in seen_urls or url==current_url:continue
         candidates.append((target if target is not None else 10**9,url))
     if candidates:

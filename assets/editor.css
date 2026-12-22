@@ -401,6 +401,8 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 .app-main .collection-log progress{display:block;width:100%;height:8px;margin:0;accent-color:var(--ui-primary);border:0;border-radius:4px;overflow:hidden}
 .app-main .collection-log .collection-problems{margin:16px 0 0;padding:0 14px;background:#f6f9fc;border:1px solid #d4dfeb;border-radius:8px;max-height:360px;overflow-y:auto;overscroll-behavior:contain;font-size:13px;line-height:1.55}
 .app-main .collection-log .collection-problems>.error{margin:12px 0}
+.app-main .final-collection #collectionSummary{margin:0 0 4px}
+.app-main .final-collection .collection-result-row:last-child{border-bottom:0}
 .app-main .collection-result-row{padding:12px 0;border-bottom:1px solid var(--ui-line-soft)}
 .app-main .collection-result-row:last-child{border-bottom:0}
 .app-main .collection-result-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px}

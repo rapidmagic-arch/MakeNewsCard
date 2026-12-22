@@ -295,7 +295,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                             if isinstance(snapshot.get('items'),list):items=snapshot['items']
                         # Never mix historic global runs or other editions into current counters.
                         runs = [dict(r) for r in con.execute(
-                            'SELECT * FROM runs WHERE edition_id=? ORDER BY id DESC LIMIT 30', (active['edition'],))]
+                            'SELECT * FROM runs WHERE edition_id=? ORDER BY id DESC LIMIT 200', (active['edition'],))]
                         total_runs = con.execute('SELECT COUNT(*) FROM runs WHERE edition_id=?', (active['edition'],)).fetchone()[0]
                         undated = sum(not item.get('published_at') and item.get('source_group')!='company' for item in items)
                         out_of_period = sum(bool(item.get('published_at')) and item.get('source_group')!='company' and

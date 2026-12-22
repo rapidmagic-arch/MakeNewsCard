@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
-from meditip.collect import parse_public_list,parse_medicaltimes_detail,medicaltimes_next_url
+from meditip.collect import parse_public_list,parse_medicaltimes_detail,medicaltimes_next_url,norm_date
 from meditip.metadata_quality import title_needs_review
 from meditip.db import connect,setup,ensure_edition,save_item,edition_rows
 from meditip.edition import prepare,update_decision,set_top_order,repair_medicaltimes_metadata,group_proposal
@@ -100,3 +100,25 @@ def test_next_url_rebuilds_javascript_pagination_from_form():
     html+='<input type="hidden" name="PageNum" value="1"></form>'
     html+=''.join(f'<a href="javascript:void(0)" onclick="goPage({n})">{n}</a>' for n in range(1,11))
     assert medicaltimes_next_url(html,BASE,{BASE}).endswith('PageNum=2')
+
+
+FULL='https://www.medicaltimes.com/Main/News/List.html?page={n}&MainCate=&SubCate=&News_Level=&SectionTop=&ReporterID=&TargetDate=&keyword='
+
+def test_next_url_preserves_list_parameters():
+    # href carries only page=N; the current URL's other parameters stay.
+    html=_pagination(range(1,11),'https://www.medicaltimes.com/Main/News/List.html?page={n}')
+    current=FULL.format(n=3)
+    assert medicaltimes_next_url(html,current,{current})==FULL.format(n=4)
+
+def test_next_url_js_pagination_without_form_page_field():
+    # JS pagination with no page field in any form: page rises on the
+    # current URL, keeping MainCate/.../keyword parameters.
+    html='<form><input type="text" name="keyword" value=""></form>'
+    html+=''.join(f'<a href="javascript:void(0)" onclick="goPage({n})">{n}</a>' for n in range(1,11))
+    current=FULL.format(n=3)
+    assert medicaltimes_next_url(html,current,{current})==FULL.format(n=4)
+
+def test_list_date_formats():
+    assert norm_date('2026-12-20 13:32:43 진단')=='2026-12-20'
+    assert norm_date('2026.12.20')=='2026-12-20'
+    assert norm_date('2026년 12월 20일')=='2026-12-20'
