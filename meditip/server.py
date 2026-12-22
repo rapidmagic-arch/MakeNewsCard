@@ -297,8 +297,8 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         runs = [dict(r) for r in con.execute(
                             'SELECT * FROM runs WHERE edition_id=? ORDER BY id DESC LIMIT 30', (active['edition'],))]
                         total_runs = con.execute('SELECT COUNT(*) FROM runs WHERE edition_id=?', (active['edition'],)).fetchone()[0]
-                        undated = sum(not item.get('published_at') for item in items)
-                        out_of_period = sum(bool(item.get('published_at')) and
+                        undated = sum(not item.get('published_at') and item.get('source_group')!='company' for item in items)
+                        out_of_period = sum(bool(item.get('published_at')) and item.get('source_group')!='company' and
                            not edition['period_start'] <= item['published_at'] <= edition['period_end'] for item in items)
                         confirmation = confirm_details(con,active['edition'])
                         for item in items:

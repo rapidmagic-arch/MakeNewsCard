@@ -12,15 +12,29 @@ def register_company(con,edition_id,payload,config=None):
         if not isinstance(value,str) or len(value.strip())>limit or (required and not value.strip()):
             raise ValueError('Invalid company news '+key)
         return value.strip()
-    title=field('title',500)
-    url=canonical_url(field('url',2000))
+    # Operator-supplied news: only title and a usable URL are required.
+    # Publisher, date and summary are optional, and the date is not limited
+    # to the edition period.
+    try:
+        title=field('title',500)
+    except ValueError:
+        raise ValueError('기사 제목을 입력해 주세요.')
+    try:
+        url=canonical_url(field('url',2000))
+    except ValueError:
+        raise ValueError('원문 URL을 http(s) 주소로 입력해 주세요.')
     parsed=urlsplit(url)
     if not parsed.hostname or parsed.username or parsed.password:
-        raise ValueError('Enter a public HTTP(S) article URL')
-    publisher=field('publisher',100)
-    published=field('published_at',10)
-    if date.fromisoformat(published).isoformat()!=published or not ed['period_start']<=published<=ed['period_end']:
-        raise ValueError('기사 날짜는 현재 수집 기간에 포함되어야 합니다.')
+        raise ValueError('원문 URL을 http(s) 주소로 입력해 주세요.')
+    publisher=field('publisher',100,False)
+    published=field('published_at',10,False) or None
+    if published:
+        try:
+            valid=date.fromisoformat(published).isoformat()==published
+        except ValueError:
+            valid=False
+        if not valid:
+            raise ValueError('기사 날짜 형식을 확인해 주세요.')
     summary=field('summary',2000,False)
     previous=next((x for x in edition_rows(con,edition_id) if x['source_group'] in ('company','industry') and x['url']==url),None)
     if previous:
@@ -30,6 +44,12 @@ def register_company(con,edition_id,payload,config=None):
     iid=save_item(con,{'source_key':'company_manual','source_group':'company','section':'company.news',
         'url':url,'title':title,'published_at':published,'summary_source':summary,
         'verification':'operator_provided','original_metadata':{'publisher':publisher}})
+    # Manual registration belongs to this edition even when its date is
+    # outside the collection period (or absent), so seed its decision row
+    # directly instead of relying on prepare()'s period filter.
+    con.execute('INSERT OR IGNORE INTO decisions (edition_id,item_id,include_detail) VALUES (?,?,1)',
+                (edition_id,iid))
+    con.commit()
     prepare(con,edition_id,config)
     return iid
 

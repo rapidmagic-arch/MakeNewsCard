@@ -514,3 +514,16 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 .app-main .secret-field{display:flex;gap:8px;align-items:stretch}
 .app-main .secret-field>input{flex:1;min-width:0;width:100%;margin:0}
 .app-main .secret-field>button{flex:0 0 auto}
+
+/* 주요 소식·주요 뉴스카드 행: 제목이 넓은 열을 차지하도록 고정 */
+.app-main .selection-panels #companyList .rankrow,
+.app-main .selection-panels #top .rankrow{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center}
+.app-main .selection-panels #companyList .rankrow{grid-template-columns:minmax(0,1fr) max-content 32px 32px}
+.app-main .selection-panels #top .rankrow{grid-template-columns:minmax(0,1fr) 32px 32px 32px}
+.app-main .selection-panels #companyList .company-open,
+.app-main .selection-panels #top .rankrow>span{min-width:0;width:100%;text-align:left;overflow-wrap:break-word;word-break:keep-all;line-height:1.5}
+@media(max-width:600px){
+.app-main .selection-panels #companyList .rankrow{grid-template-columns:minmax(0,1fr) 32px 32px}
+.app-main .selection-panels #companyList .rankrow>.tag{grid-column:1;grid-row:2}
+.app-main .selection-panels #top .rankrow{grid-template-columns:minmax(0,1fr) 32px 32px 32px}
+}

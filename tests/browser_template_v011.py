@@ -87,6 +87,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert page.locator('#companyList .rankrow').first.evaluate('el=>getComputedStyle(el).display')=='grid'
         assert page.locator('#companyList .rankrow>.tag').first.evaluate('el=>el.getBoundingClientRect().width')<100
         assert page.locator('#companyList [data-company-move]').first.evaluate('el=>el.getBoundingClientRect().width')==32
+        assert page.locator('#companyList .company-open').first.evaluate('el=>el.getBoundingClientRect().width')>100
         first_id=page.locator('#companyList [data-company-open]').first.get_attribute('data-company-open')
         page.locator('#companyList [data-company-move="1"]').first.click()
         expect(page.locator('[data-queue=company]')).to_have_attribute('aria-selected','true')
@@ -97,6 +98,7 @@ with tempfile.TemporaryDirectory() as tmp:
         manual.click()
         page.locator('#detailTop').check()
         expect(page.locator('#top .rankrow')).to_have_count(2)
+        assert page.locator('#top .rankrow>span').first.evaluate('el=>el.getBoundingClientRect().width')>100
         page.locator('#top [data-move="1"]').first.click()
         expect(page.locator('[data-queue=top]')).to_have_attribute('aria-selected','true')
         expect(page.locator('.queue-row').first).to_have_attribute('data-id',manual_id)
