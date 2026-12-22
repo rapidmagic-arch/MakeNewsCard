@@ -446,6 +446,7 @@ function render(){
    const key=button.dataset.queue;button.setAttribute('aria-selected',String(queueKind===key));
    button.textContent={recommended:'1 추천 후보',review:'2 추가 검토',institutional:'3 기관 자료',company:'4 회사 소식',included:'5 수록 목록'}[key]+' '+counts[key];
  }
+ $('queueTabGuide').textContent={recommended:'추천 후보: 추천으로 지정된 언론기사입니다. 카드 하단에서 수록·TOP 후보를 지정해 주세요.',review:'추가 검토: 추천 후보에 들지 않은 나머지 언론기사입니다. 필요한 기사가 있는지 살펴봐 주세요.',institutional:'기관 자료: 식약처 게시판과 승인·허가 등 기관에서 가져온 자료입니다.',company:'회사 소식: 회사에서 제공한 자료와 메디팁 주요 소식으로 지정한 기사입니다.',included:'수록 목록: 수록으로 선정한 기사 모음입니다. TOP 선정 기사는 TOP 배지로 구분됩니다.'}[queueKind];
  renderReviewProcess(counts,top,analysed,media);
  const labels={medicaltimes:'메디칼타임즈 확인 필요',title:'제목 확인',date:'날짜 미확인',period:'기간 밖',proposal:'추천 미분류',publication:'발행 미분류'};
  for(const opt of $('qualityFilter').options)if(labels[opt.value])opt.textContent=labels[opt.value]+' '+all.filter(x=>qualityMatch(x,opt.value)).length+'건';

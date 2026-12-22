@@ -86,6 +86,10 @@ with sync_playwright() as pl:
     def tab_count(key):
         return int(re.search(r'(\d+)\s*$',page.locator(f'[data-queue="{key}"]').inner_text()).group(1))
     assert page.locator('[data-queue]').count()==5
+    assert '추천으로 지정된 언론기사' in page.locator('#queueTabGuide').inner_text()
+    page.locator('[data-queue="institutional"]').click()
+    assert '기관에서 가져온 자료' in page.locator('#queueTabGuide').inner_text()
+    page.locator('[data-queue="recommended"]').click()
     assert page.locator('[data-queue="other"],[data-queue="top"],[data-queue="all"]').count()==0
     assert (tab_count('recommended'),tab_count('review'),tab_count('institutional'),tab_count('company'))==(86,85,37,0)
     assert tab_count('recommended')+tab_count('review')+tab_count('institutional')+tab_count('company')==208
