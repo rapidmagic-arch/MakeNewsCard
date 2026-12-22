@@ -20,7 +20,7 @@ def query(url):return parse_qs(urlsplit(url).query)
 @pytest.mark.parametrize('kind',['clinical','treatment','drug'])
 def test_actual_public_fixture_links(kind):
     html=(ROOT/'fixtures'/f'approval_{kind}_20261116_page1.html').read_text(encoding='utf8')
-    _,rows=parse_approval_page(html,kind,START,END)
+    _,rows,_skipped=parse_approval_page(html,kind,START,END)
     first=rows[0]
     row=dict(source_key='official_live_'+kind,source_group=kind,title=first['title'],
              published_at=first['approved'],url=approval_search_url(kind,START,END),
