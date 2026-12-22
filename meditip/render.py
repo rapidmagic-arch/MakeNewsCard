@@ -190,7 +190,8 @@ def approval_table(items,kind,final=False,exclude=()):
         date=r.get('published_at') or ''
         # 접수번호가 달라도 날짜+제목이 같으면 화면에는 같은 줄이 두 번 나온다.
         # 링크 목록에서는 한 줄만 남긴다.
-        line=(date,re.sub(r'\s+',' ',str(title)).strip().casefold())
+        # 공백·구두점 표기만 다른 같은 줄도 한 줄로 합친다.
+        line=(str(date)[:10],re.sub(r'[^0-9a-z가-힣]+','',str(title).casefold()))
         if line in shown_lines:continue
         shown_lines.add(line)
         label=txt(title)
@@ -326,6 +327,33 @@ def render(con,edition_id,template_path,final=False,preview=False,template_id=No
     if not tops and not mfds_html and not industry_html:
         heading=soup.select_one('[data-heading-slot="industry-heading"]')
         if heading:heading.decompose()
+    # 내용이 없는 섹션은 제목·빈 박스째 뺀다. 빈 슬롯만 지우면
+    # 앞뒤 구분선이 붙어 빈 박스처럼 보이므로 구분선도 정리한다.
+    for name in ('mfds_all','industry_all'):
+        node=soup.select_one('[data-slot="'+name+'"]')
+        if node is not None and not node.get_text(strip=True):
+            node.decompose()
+    for slot in ('clinical','drug'):
+        node=soup.select_one('[data-approval-slot="'+slot+'"]')
+        if node is not None and not node.get_text(strip=True):
+            # 슬롯 앞의 섹션 제목·안내 문단까지 함께 뺀다.
+            prev=node.find_previous_sibling()
+            while prev is not None and prev.name in ('p','div') and not prev.select_one('[data-slot],[data-approval-slot]'):
+                text=prev.get_text(' ',strip=True)
+                if slot=='clinical' and ('임상시험승인현황' in text or not text):
+                    gone=prev;prev=prev.find_previous_sibling();gone.decompose();continue
+                if slot=='drug' and ('주간 허가현황' in text or '주간허가현황' in text or not text):
+                    gone=prev;prev=prev.find_previous_sibling();gone.decompose();continue
+                break
+            node.decompose()
+    def _is_divider(node):
+        return (getattr(node,'name',None)=='div' and node.get('name')=='block'
+                and not node.get_text(strip=True) and not node.find('img'))
+    for node in list(soup.find_all('div')):
+        if _is_divider(node):
+            prev=node.find_previous_sibling()
+            if prev is not None and _is_divider(prev):
+                node.decompose()
     for slot_name in ('logo','banner','footer'):
         node=soup.select_one('[data-image-slot="'+slot_name+'"]')
         if node is not None and not node.find('img') and not node.get_text(strip=True):
