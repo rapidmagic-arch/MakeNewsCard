@@ -77,7 +77,7 @@
 - Footer table rows and image position are tested in Chromium; actual Outlook rendering remains unverified.
 
 ## v0.14 maintenance and Windows packaging
-- Editor markup and JavaScript separated: `editor.html`, `assets/editor.js`, `assets/editor.css`; no frontend build or package manager required. Existing browser fixtures compose the same source with `meditip/ui_assets.py`; HTTP integration uses the actual static asset route. Token remains in HTML only.
+- Editor markup and JavaScript separated: `meditip/ui/editor.html`, `meditip/ui/assets/editor.js`, `meditip/ui/assets/editor.css`; no frontend build or package manager required. Existing browser fixtures compose the same source with `meditip/core/ui_assets.py`; HTTP integration uses the actual static asset route. Token remains in HTML only.
 - Browser integration checks company ordering synchronizes with queue, site preferences survive reload without retaining media-rights acknowledgement, all approval types execute independently (mocked partial failure and CSV conflict), and stable template IDs.
 - Windows package workflow builds a one-file x64 executable using PyInstaller, then launches with Python removed from PATH and a synthetic external .env. Smoke checks startup, editor assets, local data creation, preview, and no secret in settings response. Artifact contains executable, example env, and manual, not the real database or API key. Actual target PC security policy, live API calls and Outlook are not covered.
 

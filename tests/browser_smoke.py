@@ -1,11 +1,11 @@
 """Offline Chromium smoke: historical sample, explicit TOP selection."""
 import json,tempfile
 from pathlib import Path
-from meditip.ui_assets import read_editor
+from meditip.core.ui_assets import read_editor
 from playwright.sync_api import sync_playwright
-from meditip.db import connect,setup,ensure_edition,get_edition,edition_rows
+from meditip.core.db import connect,setup,ensure_edition,get_edition,edition_rows
 from meditip.collect import import_snapshot
-from meditip.edition import prepare
+from meditip.review.review import prepare
 ROOT=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as d:
     with connect(Path(d)/'smoke.db') as con:

@@ -4,7 +4,7 @@ backend collection API is checked separately in test_collection_ui.py.
 import json
 import tempfile
 from pathlib import Path
-from meditip.ui_assets import read_editor
+from meditip.core.ui_assets import read_editor
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -12,8 +12,8 @@ import yaml
 from playwright.sync_api import sync_playwright
 
 from meditip.collect import import_snapshot, source_specs
-from meditip.db import connect, edition_rows, ensure_edition, get_edition, setup
-from meditip.edition import prepare
+from meditip.core.db import connect, edition_rows, ensure_edition, get_edition, setup
+from meditip.review.review import prepare
 
 ROOT = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as tmp:

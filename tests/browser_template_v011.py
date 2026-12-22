@@ -6,10 +6,10 @@ import time
 from pathlib import Path
 import requests
 from playwright.sync_api import sync_playwright, expect
-from meditip.db import connect,setup,ensure_edition,save_item
-from meditip.edition import prepare
-import meditip.server as server
-from meditip.approval_live import parse_approval_page,approval_url
+from meditip.core.db import connect,setup,ensure_edition,save_item
+from meditip.review.review import prepare
+import meditip.core.server as server
+from meditip.collect.approval import parse_approval_page,approval_url
 
 ROOT=Path(__file__).resolve().parents[1]
 

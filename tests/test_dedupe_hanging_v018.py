@@ -1,8 +1,9 @@
 """섹션 간 중복 제거와 날짜+제목 들여쓰기 회귀."""
 from pathlib import Path
-from meditip.db import connect, setup, ensure_edition, save_item, edition_rows
-from meditip.edition import prepare, set_top_order, update_decision
-from meditip.render import render, approval_table, dedupe_sections
+from meditip.core.db import connect, setup, ensure_edition, save_item, edition_rows
+from meditip.review.review import prepare
+from meditip.edit.edit import set_top_order, update_decision
+from meditip.preview.preview import render, approval_table, dedupe_sections
 
 ROOT=Path(__file__).resolve().parents[1]
 TEMPLATE=ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html'

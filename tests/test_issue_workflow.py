@@ -6,11 +6,12 @@ from unittest.mock import Mock
 
 import pytest
 
-from meditip.db import connect, setup, ensure_edition, edition_rows, save_item
-from meditip.edition import prepare, update_decision, set_top_order, bulk_industry, import_ai
-from meditip.render import render
-from meditip.workflow import week_label, confirm, confirmed_html, confirm_details, normalize_issue_number, issue_number_in_use
-from meditip.ai_review import review_payload, analyze, ask
+from meditip.core.db import connect, setup, ensure_edition, edition_rows, save_item
+from meditip.review.review import prepare, bulk_industry, import_ai
+from meditip.edit.edit import update_decision, set_top_order
+from meditip.preview.preview import render
+from meditip.edit.workflow import week_label, confirm, confirmed_html, confirm_details, normalize_issue_number, issue_number_in_use
+from meditip.review.ai_review import review_payload, analyze, ask
 
 ROOT=Path(__file__).resolve().parents[1]
 TEMPLATE=ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html'
@@ -88,7 +89,7 @@ def test_api_input_identity_and_model_results(issue_db,monkeypatch):
         called.append((url,kw['json']))
         return Mock(raise_for_status=lambda:None,json=lambda:fake)
     monkeypatch.setenv('OPENAI_API_KEY','offline-test-only')
-    monkeypatch.setattr('meditip.ai_review.requests.post',post)
+    monkeypatch.setattr('meditip.review.ai_review.requests.post',post)
     result=analyze(payload,model='offline-test-model')
     assert len(result['items'])==1 and result['input_sha256']==payload['input_sha256']
     assert called[0][1]['store'] is False

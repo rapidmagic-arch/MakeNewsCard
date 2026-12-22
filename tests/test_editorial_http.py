@@ -6,8 +6,8 @@ import threading
 import time
 from pathlib import Path
 
-from meditip.db import connect, setup, save_item, ensure_edition
-from meditip.server import serve
+from meditip.core.db import connect, setup, save_item, ensure_edition
+from meditip.core.server import serve
 
 ROOT=Path(__file__).resolve().parents[1]
 

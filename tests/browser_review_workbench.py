@@ -1,6 +1,6 @@
 """Offline browser flow with 208 mock candidates. No external API, no source claims."""
 from pathlib import Path
-from meditip.ui_assets import read_editor
+from meditip.core.ui_assets import read_editor
 from playwright.sync_api import sync_playwright
 import json,re
 

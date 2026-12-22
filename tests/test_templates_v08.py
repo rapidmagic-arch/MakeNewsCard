@@ -9,12 +9,13 @@ import time
 from pathlib import Path
 from bs4 import BeautifulSoup
 import pytest
-from meditip.db import connect, setup, ensure_edition, save_item, edition_rows, get_edition
-from meditip.edition import prepare, set_top_order, update_decision
-from meditip.render import render
-from meditip.mail_templates import TEMPLATES, validate_template_id
-from meditip.workflow import confirm, confirmed_html, require_draft
-import meditip.server as server
+from meditip.core.db import connect, setup, ensure_edition, save_item, edition_rows, get_edition
+from meditip.review.review import prepare
+from meditip.edit.edit import set_top_order, update_decision
+from meditip.preview.preview import render
+from meditip.preview.mail_templates import TEMPLATES, validate_template_id
+from meditip.edit.workflow import confirm, confirmed_html, require_draft
+import meditip.core.server as server
 
 ROOT=Path(__file__).resolve().parents[1]
 TEMPLATE=ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html'

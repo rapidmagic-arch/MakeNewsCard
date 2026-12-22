@@ -7,9 +7,9 @@ import threading
 import time
 from pathlib import Path
 
-from meditip.db import connect, setup, ensure_edition, save_item
-from meditip.edition import prepare
-import meditip.server as server
+from meditip.core.db import connect, setup, ensure_edition, save_item
+from meditip.review.review import prepare
+import meditip.core.server as server
 
 ROOT=Path(__file__).resolve().parents[1]
 

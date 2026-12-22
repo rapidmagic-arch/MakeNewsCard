@@ -4,10 +4,11 @@ import tempfile
 from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
-from meditip.db import connect,setup,save_item,log_run,ensure_edition,edition_rows
-from meditip.edition import prepare,set_top_order,update_decision,import_ai
+from meditip.core.db import connect,setup,save_item,log_run,ensure_edition,edition_rows
+from meditip.review.review import prepare, import_ai
+from meditip.edit.edit import set_top_order, update_decision
 from meditip.collect import parse_feed,parse_public_list
-from meditip.render import render
+from meditip.preview.preview import render
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -144,7 +145,7 @@ def test_industry_candidates_only_render_after_human_inclusion(testdb):
 
 
 def test_identical_headlines_from_different_publishers_not_collapsed(testdb):
-    from meditip.render import unique_for_display
+    from meditip.preview.preview import unique_for_display
     common={'source_group':'industry','title':'동일 제목 비교', 'published_at':'2026-11-17'}
     rows=[{**common,'id':'a','source_key':'dailypharm','url':'https://www.dailypharm.com/a'},
           {**common,'id':'b','source_key':'yakup','url':'https://www.yakup.com/b'}]

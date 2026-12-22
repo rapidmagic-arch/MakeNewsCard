@@ -4,11 +4,12 @@ from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
 from meditip.collect import parse_public_list,parse_medicaltimes_detail,medicaltimes_next_url,norm_date
-from meditip.metadata_quality import title_needs_review
-from meditip.db import connect,setup,ensure_edition,save_item,edition_rows
-from meditip.edition import prepare,update_decision,set_top_order,repair_medicaltimes_metadata,group_proposal
-from meditip.workflow import confirm,confirmed_html
-from meditip.render import render
+from meditip.core.metadata_quality import title_needs_review
+from meditip.core.db import connect,setup,ensure_edition,save_item,edition_rows
+from meditip.review.review import prepare, repair_medicaltimes_metadata, group_proposal
+from meditip.edit.edit import update_decision, set_top_order
+from meditip.edit.workflow import confirm,confirmed_html
+from meditip.preview.preview import render
 
 ROOT=Path(__file__).resolve().parents[1]
 TEMPLATE=ROOT/'meditip/preview/templates/892_slots_original.html'

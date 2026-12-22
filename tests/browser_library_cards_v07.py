@@ -1,6 +1,6 @@
 """Offline Playwright smoke: archive paging and optional article card navigation."""
 from pathlib import Path
-from meditip.ui_assets import read_editor
+from meditip.core.ui_assets import read_editor
 import json
 from playwright.sync_api import sync_playwright
 

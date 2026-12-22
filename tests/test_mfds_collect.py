@@ -2,7 +2,7 @@
 from urllib.parse import parse_qs, urlparse
 
 from meditip.collect import collect_source, mfds_canonical_link, mfds_post_key
-from meditip.db import connect, setup
+from meditip.core.db import connect, setup
 
 
 class FakeResponse:

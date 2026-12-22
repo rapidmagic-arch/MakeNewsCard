@@ -12,11 +12,11 @@
 ## 현재 구조
 - `config/sources.yaml`: 외부 수집 URL/게시판 설정 (이전 수집전략 문서에서 채택; 실증 미완료 포함)
 - `config/editorial.yaml`: 섹션별 우선순위·관심 키워드 설정 (예시 점수, 자동 제외 필터 아님)
-- `meditip/collect.py`: RSS/공개 목록 메타데이터 수집, 이전 JSON/승인 CSV 가져오기
-- `meditip/db.py`: SQLite 원본·수집실행·버전·회차·편집 선택 저장
-- `meditip/edition.py`: 규칙 기반 추천, 사용자 선택 보존, GPT 제안 가져오기
-- `meditip/server.py` + `editor.html`: localhost 편집 화면
-- `meditip/render.py`: 892호 재사용 HTML / 가변 주요 뉴스 건수 / 승인 CSV 표
+- `meditip/collect/runner.py`: RSS/공개 목록 메타데이터 수집, 이전 JSON/승인 CSV 가져오기
+- `meditip/core/db.py`: SQLite 원본·수집실행·버전·회차·편집 선택 저장
+- `meditip/review/review.py 및 meditip/edit/edit.py`: 규칙 기반 추천, 사용자 선택 보존, GPT 제안 가져오기
+- `meditip/core/server.py` + `meditip/ui/editor.html`: localhost 편집 화면
+- `meditip/preview/preview.py`: 892호 재사용 HTML / 가변 주요 뉴스 건수 / 승인 CSV 표
 - `tests/test_mvp.py`: 11개 단위 테스트
 - `fixtures/`: 과거 수집 테스트 데이터 **7건, 실시간이 아님**
 

@@ -2,12 +2,12 @@
 import os
 from pathlib import Path
 import pytest
-from meditip.app_config import load_project_env
+from meditip.core.app_config import load_project_env
 from meditip.collect import parse_public_list
-from meditip.db import connect, setup, ensure_edition, save_item
-from meditip.edition import group_proposal, proposal_for, prepare
+from meditip.core.db import connect, setup, ensure_edition, save_item
+from meditip.review.review import group_proposal, proposal_for, prepare
 from meditip.library import library_page, archived_html
-from meditip.workflow import confirm
+from meditip.edit.workflow import confirm
 
 ROOT=Path(__file__).resolve().parents[1]
 

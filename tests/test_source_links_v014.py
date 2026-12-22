@@ -3,13 +3,13 @@ from pathlib import Path
 from urllib.parse import urlsplit,parse_qs
 from bs4 import BeautifulSoup
 import pytest
-from meditip.source_links import resolve_source_link,approval_search_url
-from meditip.approval_live import parse_approval_page
-from meditip.db import connect,setup,ensure_edition,edition_rows
+from meditip.collect.source_links import resolve_source_link,approval_search_url
+from meditip.collect.approval import parse_approval_page
+from meditip.core.db import connect,setup,ensure_edition,edition_rows
 from meditip.collect import import_approval_bytes
-from meditip.edition import prepare
-from meditip.render import render
-from meditip.workflow import confirm,confirmed_html
+from meditip.review.review import prepare
+from meditip.preview.preview import render
+from meditip.edit.workflow import confirm,confirmed_html
 
 ROOT=Path(__file__).resolve().parents[1]
 TEMPLATE=ROOT/'meditip/preview/templates/892_slots_original.html'
@@ -56,7 +56,7 @@ def test_original_url_and_csv_search_encoding():
 def test_both_templates_and_snapshot(tmp_path):
     with connect(tmp_path/'links.db') as con:
         setup(con);ensure_edition(con,'week',START,END)
-        from meditip.db import get_edition
+        from meditip.core.db import get_edition
         ed=get_edition(con,'week')
         for kind,data in [('clinical','임상시험제목,제품명,승인일\nTrial-A,SRP-9001,2026-11-20\n'),
                           ('treatment','제품명,신청인,승인일\nDrug & A,Hospital+B,2026-11-20\n'),

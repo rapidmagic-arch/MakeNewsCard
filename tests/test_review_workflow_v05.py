@@ -2,9 +2,10 @@
 from pathlib import Path
 from bs4 import BeautifulSoup
 import pytest
-from meditip.db import connect,setup,save_item,ensure_edition,edition_rows,log_run
-from meditip.edition import prepare,update_decision,import_ai,bulk_industry,set_top_order
-from meditip.render import render
+from meditip.core.db import connect,setup,save_item,ensure_edition,edition_rows,log_run
+from meditip.review.review import prepare, import_ai, bulk_industry
+from meditip.edit.edit import update_decision, set_top_order
+from meditip.preview.preview import render
 TEMPLATE=Path(__file__).resolve().parents[1]/'meditip'/'preview'/'templates'/'892_slots_original.html'
 
 def db(tmp_path):
@@ -73,7 +74,7 @@ def test_fresh_undated_record_attached_only_to_current_edition(tmp_path):
   assert prepare(c,'w2')==0
   assert edition_rows(c,'w1')[0]['published_at'] is None
 def test_ai_import_hash_and_edition_checked(tmp_path):
- from meditip.ai_review import review_payload
+ from meditip.review.ai_review import review_payload
  with db(tmp_path) as c:
   iid=item(c);c.commit();prepare(c,'w1')
   base=review_payload(c,'w1',[iid])

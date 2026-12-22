@@ -2,10 +2,11 @@
 import json
 from pathlib import Path
 import pytest
-from meditip.db import connect, setup, ensure_edition, save_item, edition_rows
-from meditip.edition import prepare, set_top_order, update_decision
-from meditip.render import render, top_output_rows
-from meditip.workflow import confirm, confirmed_html
+from meditip.core.db import connect, setup, ensure_edition, save_item, edition_rows
+from meditip.review.review import prepare
+from meditip.edit.edit import set_top_order, update_decision
+from meditip.preview.preview import render, top_output_rows
+from meditip.edit.workflow import confirm, confirmed_html
 
 TEMPLATE=Path(__file__).resolve().parents[1]/'meditip'/'preview'/'templates'/'892_slots_original.html'
 

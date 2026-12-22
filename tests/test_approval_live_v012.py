@@ -3,12 +3,12 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from bs4 import BeautifulSoup
 import pytest
-from meditip.approval_live import approval_url,parse_approval_page,fetch_approval,save_live_approval,ensure_single_approval_mode
+from meditip.collect.approval import approval_url,parse_approval_page,fetch_approval,save_live_approval,ensure_single_approval_mode
 from meditip.collect import import_approval_bytes
-from meditip.db import connect,setup,ensure_edition,get_edition,edition_rows
-from meditip.edition import prepare
-from meditip.render import render
-from meditip.branding import get_branding,public_branding,save_branding,default_footer,default_banner
+from meditip.core.db import connect,setup,ensure_edition,get_edition,edition_rows
+from meditip.review.review import prepare
+from meditip.preview.preview import render
+from meditip.settings.settings import get_branding,public_branding,save_branding,default_footer,default_banner
 
 ROOT=Path(__file__).resolve().parents[1]
 START,END='2026-11-16','2026-11-22'

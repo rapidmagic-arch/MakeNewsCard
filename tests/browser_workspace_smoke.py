@@ -1,6 +1,6 @@
 import json,re
 from pathlib import Path
-from meditip.ui_assets import read_editor
+from meditip.core.ui_assets import read_editor
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 html=read_editor(root/'meditip'/'ui'/'editor.html',inline_script=True)
