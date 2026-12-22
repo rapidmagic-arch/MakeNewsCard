@@ -14,32 +14,33 @@ settings:
 # 수집원 정의: url은 목록 시작 주소, pagination은 페이지 이동 방식
 # (server_period_page=서버 기간 조건+page, page_param=page 파라미터,
 #  load_more_page=더보기 data-page, offset_num_start=num_start 오프셋,
-#  official_total_page=공식 총건수 기준 page), parse는 목록 파싱 방식이다.
+#  official_total_page=공식 총건수 기준 page), parse는 목록 파싱 방식,
+# date_strategy는 게시일 추출 방식이다. 승인·허가는 별도 공식 표 검증을 사용한다.
 sources:
   mfds:
     method_primary: "official_board_list"
     method_secondary: "official_rss_discovery"
     scope_rule: "all_pharma_related"
     boards:
-      - {key: "guides_staff", label: "공무원지침서", url: "https://www.mfds.go.kr/brd/m_1059/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "data0010", html_section: "mfds.guides"}
-      - {key: "guides_citizen", label: "민원인안내서", url: "https://www.mfds.go.kr/brd/m_1060/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "data0011", html_section: "mfds.guides"}
-      - {key: "preannouncements", label: "입법·행정예고", url: "https://www.mfds.go.kr/brd/m_209/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "data0009", html_section: "mfds.regulations", coverage_note: "rss may omit legislative notices"}
-      - {key: "enacted_notices", label: "제·개정고시", url: "https://www.mfds.go.kr/brd/m_207/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_ids: ["data0005", "data0006", "data0007"], html_section: "mfds.regulations", coverage_note: "rss mapping is not one-to-one"}
-      - {key: "laws", label: "법령", url: "https://www.mfds.go.kr/brd/m_203/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "data0003", html_section: "mfds.regulations", coverage_note: "board list rows navigate via onclick; board primary, RSS fallback"}
-      - {key: "press", label: "보도자료", url: "https://www.mfds.go.kr/brd/m_99/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "ntc0021", html_section: "mfds.press"}
-      - {key: "notice", label: "공지", url: "https://www.mfds.go.kr/brd/m_74/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "ntc0003", html_section: "mfds.notices"}
-      - {key: "announcement", label: "공고", url: "https://www.mfds.go.kr/brd/m_76/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "ntc0004", html_section: "mfds.notices"}
+      - {key: "guides_staff", label: "공무원지침서", url: "https://www.mfds.go.kr/brd/m_1059/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", date_strategy: "mfds_row_date", rss_id: "data0010", html_section: "mfds.guides"}
+      - {key: "guides_citizen", label: "민원인안내서", url: "https://www.mfds.go.kr/brd/m_1060/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", date_strategy: "mfds_row_date", rss_id: "data0011", html_section: "mfds.guides"}
+      - {key: "preannouncements", label: "입법·행정예고", url: "https://www.mfds.go.kr/brd/m_209/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", date_strategy: "mfds_row_date", rss_id: "data0009", html_section: "mfds.regulations", coverage_note: "rss may omit legislative notices"}
+      - {key: "enacted_notices", label: "제·개정고시", url: "https://www.mfds.go.kr/brd/m_207/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", date_strategy: "mfds_row_date", rss_ids: ["data0005", "data0006", "data0007"], html_section: "mfds.regulations", coverage_note: "rss mapping is not one-to-one"}
+      - {key: "laws", label: "법령", url: "https://www.mfds.go.kr/brd/m_203/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", date_strategy: "mfds_row_date", rss_id: "data0003", html_section: "mfds.regulations", coverage_note: "board list rows navigate via onclick; board primary, RSS fallback"}
+      - {key: "press", label: "보도자료", url: "https://www.mfds.go.kr/brd/m_99/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", date_strategy: "mfds_row_date", rss_id: "ntc0021", html_section: "mfds.press"}
+      - {key: "notice", label: "공지", url: "https://www.mfds.go.kr/brd/m_74/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", date_strategy: "mfds_row_date", rss_id: "ntc0003", html_section: "mfds.notices"}
+      - {key: "announcement", label: "공고", url: "https://www.mfds.go.kr/brd/m_76/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", date_strategy: "mfds_row_date", rss_id: "ntc0004", html_section: "mfds.notices"}
   industry:
     method_primary: "public_article_lists_and_permitted_search"
     scope_rule: "business_relevant"
     link_and_metadata_first: true
     confirmed_public_rss: false  # not verified by current research, not a claim of absence
     media:
-      - {key: "dailypharm", label: "데일리팜", url: "https://www.dailypharm.com/user/news", pagination: "page_param", parse: "generic_article_link", rights_check_required: true}
-      - {key: "medisobizanews", label: "메디소비자뉴스", url: "https://www.medisobizanews.com/news/articleList.html?box_idxno=&view_type=sm", pagination: "page_param", parse: "generic_article_link", rights_check_required: true}
-      - {key: "medicaltimes", label: "메디칼타임즈", url: "https://www.medicaltimes.com/Main/News/List.html?page=0&MainCate=&SubCate=&News_Level=&SectionTop=&ReporterID=&TargetDate=&keyword=", pagination: "page_param", parse: "medicaltimes_card", rights_check_required: true}
-      - {key: "kpanews", label: "약사공론", url: "https://www.kpanews.co.kr/news/articleList.html?view_type=sm", pagination: "load_more_page", parse: "generic_article_link", access_check_required: true, rights_check_required: true}
-      - {key: "yakup", label: "약업신문", url: "https://www.yakup.com/news/index.html", pagination: "offset_num_start", parse: "generic_article_link", rights_check_required: true}
+      - {key: "dailypharm", label: "데일리팜", url: "https://www.dailypharm.com/user/news", pagination: "page_param", parse: "generic_article_link", date_strategy: "trailing_datetime", rights_check_required: true}
+      - {key: "medisobizanews", label: "메디소비자뉴스", url: "https://www.medisobizanews.com/news/articleList.html?box_idxno=&view_type=sm", pagination: "page_param", parse: "generic_article_link", date_strategy: "structured_or_context", rights_check_required: true}
+      - {key: "medicaltimes", label: "메디칼타임즈", url: "https://www.medicaltimes.com/Main/News/List.html?page=0&MainCate=&SubCate=&News_Level=&SectionTop=&ReporterID=&TargetDate=&keyword=", pagination: "page_param", parse: "medicaltimes_card", date_strategy: "dedicated_list_date", date_selector: ".newsList_cont_date", page_start: 0, rights_check_required: true}
+      - {key: "kpanews", label: "약사공론", url: "https://www.kpanews.co.kr/news/articleList.html?view_type=sm", pagination: "load_more_page", parse: "generic_article_link", access_check_required: true, date_strategy: "structured_or_context", rights_check_required: true}
+      - {key: "yakup", label: "약업신문", url: "https://www.yakup.com/news/index.html", pagination: "offset_num_start", parse: "generic_article_link", date_strategy: "structured_or_context", offset_step: 16, rights_check_required: true}
     html_sections: ["industry.policy", "industry.market", "industry.global", "industry.rnd"]
   approvals:
     methods: ["official_site_excel", "official_openapi_if_coverage_confirmed"]

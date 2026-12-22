@@ -6,7 +6,7 @@ import pytest
 
 from meditip.core.db import connect, ensure_edition, setup
 from meditip.core.jobs import BackgroundJobs
-from meditip.review.groups import init_groups
+from meditip.review.review_groups import init_groups
 from meditip.core.server import GET_ROUTES, POST_ROUTES
 from meditip.core.ui_assets import SCRIPT_FILES, read_editor, read_editor_script
 from meditip.collect import api as collect_api

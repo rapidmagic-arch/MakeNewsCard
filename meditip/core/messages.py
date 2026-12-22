@@ -430,6 +430,7 @@ USER_MESSAGES = {
     "SOURCE_RECORD_LIMIT_INVALID": "수집원당 최대 건수는 1~500 사이의 정수로 입력해 주세요.",
     "SOURCE_REDIRECT_DOMAIN": "요청이 허용된 수집원 밖으로 이동했습니다. 수집원 주소를 확인해 주세요.",
     "SOURCE_SELECTION_INVALID": "등록되지 않았거나 중복 선택된 수집원이 있습니다. 선택 목록을 확인해 주세요.",
+    "SOURCE_STRATEGY_INVALID": "수집원의 기사·날짜·페이지 이동 설정을 확인해 주세요.",
     "SOURCE_SELECTION_REQUIRED": "수집원을 하나 이상 선택해 주세요.",
     "SOURCE_UNKNOWN": "등록된 수집원을 찾을 수 없습니다. 환경설정을 확인해 주세요.",
     "SOURCE_URL_INVALID": "수집원 주소를 http:// 또는 https://로 시작하도록 입력해 주세요.",

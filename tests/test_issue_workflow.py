@@ -7,10 +7,10 @@ from unittest.mock import Mock
 import pytest
 
 from meditip.core.db import connect, setup, ensure_edition, edition_rows, save_item
-from meditip.review.review import prepare, bulk_industry, import_ai
-from meditip.edit.edit import update_decision, set_top_order
-from meditip.preview.preview import render
-from meditip.edit.workflow import week_label, confirm, confirmed_html, confirm_details, normalize_issue_number, issue_number_in_use
+from meditip.review.editorial_review import prepare, bulk_industry, import_ai
+from meditip.edit.decisions import update_decision, set_top_order
+from meditip.preview.rendering import render
+from meditip.edit.edition_confirmation import week_label, confirm, confirmed_html, confirm_details, normalize_issue_number, issue_number_in_use
 from meditip.review.ai_review import review_payload, analyze, ask
 
 ROOT=Path(__file__).resolve().parents[1]

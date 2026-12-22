@@ -17,16 +17,16 @@ from meditip.core.messages import (
     error_payload,
 )
 from meditip.core.request_validation import validate_dates as _dates
-from meditip.edit.edit import (
+from meditip.edit.decisions import (
     register_company,
     set_company_order,
     set_top_order,
     update_decision,
 )
-from meditip.edit.workflow import confirm_details, week_label
-from meditip.preview.content import top_output_rows
-from meditip.review.groups import with_groups
-from meditip.review.review import prepare
+from meditip.edit.edition_confirmation import confirm_details, week_label
+from meditip.preview.content_blocks import top_output_rows
+from meditip.review.review_groups import with_groups
+from meditip.review.editorial_review import prepare
 
 
 def route_get_api_edition(self, ctx, p):

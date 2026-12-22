@@ -9,8 +9,8 @@ from urllib.parse import urlsplit
 from meditip.collect.source_links import approval_search_url, resolve_source_link
 from meditip.core.db import edition_rows, get_edition
 from meditip.core.messages import MessageError
-from meditip.edit.edit import company_output_rows
-from meditip.preview.content import (
+from meditip.edit.decisions import company_output_rows
+from meditip.preview.content_blocks import (
     GROUPS,
     approval_table,
     dedupe_sections,
@@ -20,7 +20,7 @@ from meditip.preview.content import (
     top_output_rows,
     unique_for_display,
 )
-from meditip.settings.settings import contact_lines, get_branding
+from meditip.settings.publication_settings import contact_lines, get_branding
 
 TEMPLATES = {
     "classic": "뉴스카드 양식 v01",

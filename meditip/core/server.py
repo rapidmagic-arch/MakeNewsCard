@@ -10,10 +10,10 @@ import yaml
 
 from meditip.collect.api import GET_ROUTES as COLLECT_GET
 from meditip.collect.api import POST_ROUTES as COLLECT_POST
-from meditip.collect.approval import fetch_approval
-from meditip.collect.common import source_specs
-from meditip.collect.media import fetch_medicaltimes_detail
-from meditip.collect.runner import collect_source
+from meditip.collect.approval_records import fetch_approval
+from meditip.collect.source_profiles import source_specs
+from meditip.collect.medicaltimes import fetch_medicaltimes_detail
+from meditip.collect.collection_service import collect_source
 from meditip.core.app_config import load_project_env
 from meditip.core.db import connect, get_edition
 from meditip.core.http import LocalHandler
@@ -31,11 +31,11 @@ from meditip.preview.api import POST_ROUTES as PREVIEW_POST
 from meditip.review.ai_review import analyze
 from meditip.review.api import GET_ROUTES as REVIEW_GET
 from meditip.review.api import POST_ROUTES as REVIEW_POST
-from meditip.review.groups import init_groups, with_groups
-from meditip.review.review import prepare
+from meditip.review.review_groups import init_groups, with_groups
+from meditip.review.editorial_review import prepare
 from meditip.settings.api import GET_ROUTES as SETTINGS_GET
 from meditip.settings.api import POST_ROUTES as SETTINGS_POST
-from meditip.settings.settings import IMAGES, get_branding
+from meditip.settings.publication_settings import IMAGES, get_branding
 
 GET_ROUTES = {
     **EDIT_GET,

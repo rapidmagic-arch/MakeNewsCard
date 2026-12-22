@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 
 from meditip.core.db import connect, setup, ensure_edition, save_item, edition_rows
-from meditip.review.review import prepare, bulk_industry, import_ai, industry_proposal
-from meditip.edit.edit import update_decision
-from meditip.preview.preview import render
+from meditip.review.editorial_review import prepare, bulk_industry, import_ai, industry_proposal
+from meditip.edit.decisions import update_decision
+from meditip.preview.rendering import render
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -6,8 +6,8 @@ import threading
 import time
 from pathlib import Path
 from meditip.core.db import connect, setup, ensure_edition, save_item
-from meditip.review.review import prepare
-from meditip.edit.workflow import confirm
+from meditip.review.editorial_review import prepare
+from meditip.edit.edition_confirmation import confirm
 from meditip.core.server import serve
 
 ROOT=Path(__file__).resolve().parents[1]

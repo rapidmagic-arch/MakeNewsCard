@@ -8,9 +8,9 @@ import requests
 from playwright.sync_api import sync_playwright, expect
 from meditip.core.db import connect,setup,ensure_edition,save_item
 from meditip.core.messages import MessageError
-from meditip.review.review import prepare
+from meditip.review.editorial_review import prepare
 import meditip.core.server as server
-from meditip.collect.approval import parse_approval_page,approval_url
+from meditip.collect.approval_records import parse_approval_page,approval_url
 
 ROOT=Path(__file__).resolve().parents[1]
 

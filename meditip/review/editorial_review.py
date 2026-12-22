@@ -2,8 +2,8 @@
 
 import json
 
-from meditip.collect.common import norm_date
-from meditip.collect.media import medicaltimes_article_id
+from meditip.collect.date_parsing import norm_date
+from meditip.collect.medicaltimes import medicaltimes_article_id
 from meditip.core.db import edition_rows, save_item
 from meditip.core.edition_state import require_draft
 from meditip.core.messages import MessageError

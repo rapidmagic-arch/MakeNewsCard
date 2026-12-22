@@ -5,11 +5,11 @@ from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
 from meditip.core.db import connect,setup,save_item,log_run,ensure_edition,edition_rows
-from meditip.review.review import prepare, import_ai
-from meditip.edit.edit import set_top_order, update_decision
-from meditip.collect.common import parse_feed
-from meditip.collect.runner import parse_public_list
-from meditip.preview.preview import render
+from meditip.review.editorial_review import prepare, import_ai
+from meditip.edit.decisions import set_top_order, update_decision
+from meditip.collect.rss_parser import parse_feed
+from meditip.collect.article_list import parse_public_list
+from meditip.preview.rendering import render
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -19,7 +19,7 @@ def testdb(tmp_path):
     with connect(p) as c:
         setup(c)
         data=json.loads((ROOT/'fixtures'/'mfds_2026-11-16_22_partial.json').read_text())
-        from meditip.collect.runner import import_snapshot
+        from meditip.collect.collection_service import import_snapshot
         import_snapshot(c,data,'test_fixture')
         ensure_edition(c,'test','2026-11-16','2026-11-22','test edition')
         prepare(c,'test')
@@ -99,7 +99,7 @@ def test_public_list_parser():
     assert out[0]['source_id']=='5001'
 
 def test_clinical_csv_import_and_table(tmp_path,testdb):
-    from meditip.collect.approval import import_approval_csv
+    from meditip.collect.approval_records import import_approval_csv
     f=tmp_path/'approvals.csv'
     f.write_text('의뢰자,제품명,임상시험제목,임상시험 단계,승인일,승인유형\n샘플의뢰자,샘플제제,시험 샘플 제목,3상,2026-11-18,변경승인\n',encoding='utf-8-sig')
     assert import_approval_csv(testdb,f,'clinical')['imported']==1
@@ -146,7 +146,7 @@ def test_industry_candidates_only_render_after_human_inclusion(testdb):
 
 
 def test_identical_headlines_from_different_publishers_not_collapsed(testdb):
-    from meditip.preview.content import unique_for_display
+    from meditip.preview.content_blocks import unique_for_display
     common={'source_group':'industry','title':'동일 제목 비교', 'published_at':'2026-11-17'}
     rows=[{**common,'id':'a','source_key':'dailypharm','url':'https://www.dailypharm.com/a'},
           {**common,'id':'b','source_key':'yakup','url':'https://www.yakup.com/b'}]

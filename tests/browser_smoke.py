@@ -4,8 +4,8 @@ from pathlib import Path
 from meditip.core.ui_assets import read_editor
 from playwright.sync_api import sync_playwright
 from meditip.core.db import connect,setup,ensure_edition,get_edition,edition_rows
-from meditip.collect.runner import import_snapshot
-from meditip.review.review import prepare
+from meditip.collect.collection_service import import_snapshot
+from meditip.review.editorial_review import prepare
 ROOT=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as d:
     with connect(Path(d)/'smoke.db') as con:

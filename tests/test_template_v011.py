@@ -6,13 +6,13 @@ from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
 from meditip.core.db import connect, setup, ensure_edition, save_item, edition_rows, get_edition
-from meditip.review.review import prepare
-from meditip.edit.edit import update_decision, set_top_order
-from meditip.edit.edit import register_company, company_output_rows, set_company_order
-from meditip.collect.approval import import_approval_bytes
-from meditip.settings.settings import save_branding, default_banner
-from meditip.preview.preview import render
-from meditip.edit.workflow import confirm, confirmed_html
+from meditip.review.editorial_review import prepare
+from meditip.edit.decisions import update_decision, set_top_order
+from meditip.edit.decisions import register_company, company_output_rows, set_company_order
+from meditip.collect.approval_records import import_approval_bytes
+from meditip.settings.publication_settings import save_branding, default_banner
+from meditip.preview.rendering import render
+from meditip.edit.edition_confirmation import confirm, confirmed_html
 
 ROOT=Path(__file__).resolve().parents[1]
 TEMPLATE=ROOT/'meditip/preview/templates/892_slots_original.html'

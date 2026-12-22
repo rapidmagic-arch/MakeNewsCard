@@ -5,14 +5,17 @@ import binascii
 
 import yaml
 
-from meditip.collect.approval import SPECS as APPROVAL_SPECS
-from meditip.collect.approval import ensure_single_approval_mode, import_approval_bytes
+from meditip.collect.approval_records import SPECS as APPROVAL_SPECS
+from meditip.collect.approval_records import (
+    ensure_single_approval_mode,
+    import_approval_bytes,
+)
 from meditip.core.db import connect
 from meditip.core.edition_state import require_draft
 from meditip.core.messages import MessageError, error_payload
 from meditip.core.request_validation import validate_dates as _dates
-from meditip.review.groups import with_groups
-from meditip.review.review import prepare
+from meditip.review.editorial_review import prepare
+from meditip.review.review_groups import with_groups
 
 
 def route_get_api_sources(self, ctx, p):
@@ -28,6 +31,7 @@ def route_get_api_sources(self, ctx, p):
                     "label": x.get("label", ""),
                     "pagination": x.get("pagination", ""),
                     "parse": x.get("parse", ""),
+                    "date_strategy": x.get("date_strategy", ""),
                     "rss_available": bool(x.get("rss_id") or x.get("rss_ids")),
                     "rights_check_required": bool(x.get("rights_check_required")),
                 }

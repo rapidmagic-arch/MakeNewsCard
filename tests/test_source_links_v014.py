@@ -4,12 +4,12 @@ from urllib.parse import urlsplit,parse_qs
 from bs4 import BeautifulSoup
 import pytest
 from meditip.collect.source_links import resolve_source_link,approval_search_url
-from meditip.collect.approval import parse_approval_page
+from meditip.collect.approval_records import parse_approval_page
 from meditip.core.db import connect,setup,ensure_edition,edition_rows
-from meditip.collect.approval import import_approval_bytes
-from meditip.review.review import prepare
-from meditip.preview.preview import render
-from meditip.edit.workflow import confirm,confirmed_html
+from meditip.collect.approval_records import import_approval_bytes
+from meditip.review.editorial_review import prepare
+from meditip.preview.rendering import render
+from meditip.edit.edition_confirmation import confirm,confirmed_html
 
 ROOT=Path(__file__).resolve().parents[1]
 TEMPLATE=ROOT/'meditip/preview/templates/892_slots_original.html'

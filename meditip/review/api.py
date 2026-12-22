@@ -15,8 +15,8 @@ from meditip.core.messages import (
 )
 from meditip.review.ai_review import ask, review_payload
 from meditip.review.ai_review import configured as ai_configured
-from meditip.review.groups import delete_group, list_groups, save_group, with_groups
-from meditip.review.review import (
+from meditip.review.review_groups import delete_group, list_groups, save_group, with_groups
+from meditip.review.editorial_review import (
     bulk_industry,
     import_ai,
     prepare,

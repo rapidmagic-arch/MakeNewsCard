@@ -1,6 +1,6 @@
 import pytest
 from meditip.core.db import connect, setup, ensure_edition, edition_rows
-from meditip.edit.edit import register_company
+from meditip.edit.decisions import register_company
 
 
 @pytest.fixture

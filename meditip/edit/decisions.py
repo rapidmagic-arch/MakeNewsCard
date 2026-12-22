@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from meditip.core.db import canonical_url, edition_rows, save_item
 from meditip.core.edition_state import require_draft
 from meditip.core.messages import MessageError
-from meditip.review.review import prepare
+from meditip.review.editorial_review import prepare
 
 
 def update_decision(con, edition_id, item_id, changes):

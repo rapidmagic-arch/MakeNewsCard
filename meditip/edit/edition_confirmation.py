@@ -10,9 +10,9 @@ from meditip.core.edition_state import require_draft
 from meditip.core.messages import (
     MessageError,
 )
-from meditip.edit.edit import company_output_rows
-from meditip.preview.content import top_output_rows
-from meditip.preview.preview import render
+from meditip.edit.decisions import company_output_rows
+from meditip.preview.content_blocks import top_output_rows
+from meditip.preview.rendering import render
 
 
 def week_label(start, end):

@@ -1,8 +1,10 @@
 """Period paging with a per-source record cap (default 60, adjustable)."""
 from urllib.parse import parse_qs, urlparse
 
-from meditip.collect.runner import collect_source, parse_public_list
-from meditip.collect.common import list_next_url, source_specs
+from meditip.collect.collection_service import collect_source
+from meditip.collect.article_list import parse_public_list
+from meditip.collect.pagination import list_next_url
+from meditip.collect.source_profiles import source_specs
 from meditip.core.db import connect, setup
 
 
@@ -254,7 +256,7 @@ def test_kpanews_pages_stop_at_period_start(tmp_path):
 
 def test_yakup_num_start_offset_sequence():
     # 약업신문 num_start: 1페이지 0, 2페이지 16, 3페이지 32 (16씩 증가).
-    from meditip.collect.media import normalize_start_url
+    from meditip.collect.pagination import normalize_start_url
     base = 'https://www.yakup.com/news/index.html'
     start = normalize_start_url(base, 'yakup')
     assert 'num_start=0' in start

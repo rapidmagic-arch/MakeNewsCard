@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from meditip.core.db import connect, setup, ensure_edition, save_item
-from meditip.review.review import prepare
+from meditip.review.editorial_review import prepare
 import meditip.core.server as server
 
 ROOT=Path(__file__).resolve().parents[1]

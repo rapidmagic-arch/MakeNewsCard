@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from meditip.core.db import connect, edition_rows, ensure_edition, log_run, save_item, setup
-from meditip.review.review import prepare
+from meditip.review.editorial_review import prepare
 from meditip.core.request_validation import validate_dates as _dates
 import meditip.core.server as server_module
 

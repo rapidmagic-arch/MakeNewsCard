@@ -2,7 +2,7 @@
 import json
 import re
 from datetime import date
-from urllib.parse import urlsplit, parse_qs, urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 ROOT='https://nedrug.mfds.go.kr'
 SEARCH={

@@ -10,7 +10,7 @@ from meditip.core.messages import (
     MessageError,
     error_payload,
 )
-from meditip.edit.workflow import (
+from meditip.edit.edition_confirmation import (
     confirm,
     confirmed_html,
     issue_number_in_use,
@@ -21,7 +21,7 @@ from meditip.preview.mail_templates import (
     render_directsend,
     validate_template_id,
 )
-from meditip.preview.preview import render
+from meditip.preview.rendering import render
 
 
 def route_get_api_templates(self, ctx, p):

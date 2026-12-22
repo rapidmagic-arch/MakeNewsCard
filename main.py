@@ -13,19 +13,19 @@ from pathlib import Path
 
 import yaml
 
-from meditip.collect.approval import import_approval_csv
-from meditip.collect.common import source_specs
-from meditip.collect.runner import collect_source, import_snapshot
+from meditip.collect.approval_records import import_approval_csv
+from meditip.collect.source_profiles import source_specs
+from meditip.collect.collection_service import collect_source, import_snapshot
 from meditip.core.app_config import load_project_env
 from meditip.core.db import connect, ensure_edition, get_edition, setup
 from meditip.core.edition_state import require_draft
 from meditip.core.managed_files import ManagedFiles, workspace_for_db
 from meditip.core.messages import MessageError, exception_payload, message
 from meditip.core.server import serve
-from meditip.edit.workflow import confirm, confirmed_html, week_label
-from meditip.preview.preview import render
+from meditip.edit.edition_confirmation import confirm, confirmed_html, week_label
+from meditip.preview.rendering import render
 from meditip.review.ai_review import analyze, review_payload
-from meditip.review.review import import_ai, prepare
+from meditip.review.editorial_review import import_ai, prepare
 
 ROOT=Path(__file__).resolve().parent
 DEFAULT_DB=ROOT/'data'/'newsletter.db'

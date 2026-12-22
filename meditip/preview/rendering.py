@@ -9,8 +9,8 @@ from bs4 import BeautifulSoup
 from meditip.collect.source_links import approval_search_url
 from meditip.core.db import edition_rows, get_edition
 from meditip.core.messages import MessageError
-from meditip.edit.edit import company_output_rows
-from meditip.preview.content import (
+from meditip.edit.decisions import company_output_rows
+from meditip.preview.content_blocks import (
     approval_table,
     company_cards,
     dedupe_sections,
@@ -21,7 +21,7 @@ from meditip.preview.content import (
     txt,
 )
 from meditip.preview.mail_templates import render_outlook_cards, validate_template_id
-from meditip.settings.settings import (
+from meditip.settings.publication_settings import (
     contact_lines,
     default_banner,
     default_footer,

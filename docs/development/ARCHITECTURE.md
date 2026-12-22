@@ -23,7 +23,7 @@ Windows 실행 파일 또는 CLI -> localhost HTTP 서버 -> 기능별 API -> �
 | 뉴스레터 보관함 | library | 확정 회차 목록·검색·보관 HTML |
 | 환경설정 | settings | 수집원 주소, 브랜드, 연락처·발송 양식 환경 |
 
-각 기능의 `api.py`는 HTTP 인터페이스이고, 수집·편집·출력 규칙은 도메인 서비스에 둔다. 기능 패키지는 와일드카드 import 없이 필요한 모듈에서 명시적으로 가져온다. 공통 출력 규칙은 `preview/content.py`에서 공유한다.
+각 기능의 `api.py`는 HTTP 인터페이스이고, 수집·편집·출력 규칙은 도메인 서비스에 둔다. 기능 패키지는 와일드카드 import 없이 필요한 모듈에서 명시적으로 가져온다. 공통 출력 규칙은 `preview/content_blocks.py`에서 공유한다.
 
 ## 화면 코드
 
@@ -37,3 +37,15 @@ Windows 실행 파일 또는 CLI -> localhost HTTP 서버 -> 기능별 API -> �
 - 테스트에는 실제 업무 데이터 대신 fixtures 및 임시 SQLite를 사용한다.
 - EXE에는 UI와 미리보기 템플릿, config만 데이터 자산으로 패키징한다. 문서·테스트·fixture·생성물은 포함하지 않는다.
 - 배포 ZIP에는 사용자 매뉴얼과 .env.example을 함께 넣는다.
+
+## 수집원 전략
+
+`collection_service.py`는 수집 실행·기간 판정·중복 검사·저장을 담당한다. `source_profiles.py`와 `config/sources.yaml`에서 기사 추출, 페이징, 날짜 추출을 각각 선택한다. `article_list.py`, `pagination.py`, `date_parsing.py`에서 해당 전략을 실행한다. 신규 수집원이 기존 패턴에 맞으면 YAML만 추가하고, 기존 페이지 구조와 날짜 필드를 대표 자료로 검증한다. RSS의 발견·교차 확인과 승인·허가 표의 공식 전체 건수 판정은 기존 별도 절차를 유지한다.
+
+| 설정 키 | 기존 선택지 |
+|---|---|
+| `parse` | `mfds_board_link_or_onclick`, `generic_article_link`, `medicaltimes_card` |
+| `pagination` | `server_period_page`, `page_param`, `load_more_page`, `offset_num_start` |
+| `date_strategy` | `mfds_row_date`, `structured_or_context` (연도 없는 월·일 보정 포함), `trailing_datetime`, `dedicated_list_date` |
+
+선택 사항: `page_start: 0` (0부터 페이지 시작), `offset_step: 16` (오프셋 증가량), `date_selector: ".published"` (전용 날짜 요소). 기존 방식으로 맞지 않는 사이트는 대표 HTML의 기사 링크/날짜/다음 페이지를 확인한 뒤 필요한 전략만 확장한다. 기존 설정 파일에 새 필드가 없으면 현재 등록된 수집원에 맞는 기본 전략을 사용한다.

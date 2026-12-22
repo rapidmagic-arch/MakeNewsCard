@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from meditip.core.db import connect
 from meditip.core.messages import error_payload
-from meditip.library.library import archived_html, library_page
+from meditip.library.archive import archived_html, library_page
 
 
 def route_get_api_library(self, ctx, p):

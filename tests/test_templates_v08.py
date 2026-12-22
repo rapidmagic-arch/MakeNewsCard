@@ -10,11 +10,11 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 import pytest
 from meditip.core.db import connect, setup, ensure_edition, save_item, edition_rows, get_edition
-from meditip.review.review import prepare
-from meditip.edit.edit import set_top_order, update_decision
-from meditip.preview.preview import render
+from meditip.review.editorial_review import prepare
+from meditip.edit.decisions import set_top_order, update_decision
+from meditip.preview.rendering import render
 from meditip.preview.mail_templates import TEMPLATES, validate_template_id
-from meditip.edit.workflow import confirm, confirmed_html
+from meditip.edit.edition_confirmation import confirm, confirmed_html
 from meditip.core.edition_state import require_draft
 import meditip.core.server as server
 

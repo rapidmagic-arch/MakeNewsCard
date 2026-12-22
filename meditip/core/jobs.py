@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 import yaml
 
-from meditip.collect.approval import ensure_single_approval_mode, save_live_approval
+from meditip.collect.approval_records import ensure_single_approval_mode, save_live_approval
 from meditip.core.db import connect, edition_rows, get_edition, log_run
 from meditip.core.edition_state import require_draft
 from meditip.core.messages import (
@@ -15,8 +15,8 @@ from meditip.core.messages import (
     exception_payload,
 )
 from meditip.review.ai_review import review_payload
-from meditip.review.groups import with_groups
-from meditip.review.review import import_ai, prepare
+from meditip.review.review_groups import with_groups
+from meditip.review.editorial_review import import_ai, prepare
 
 
 class BackgroundJobs:

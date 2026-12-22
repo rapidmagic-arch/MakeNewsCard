@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 
 import yaml
 
-from meditip.collect.common import SOURCE_PROFILES, source_profile, source_specs
+from meditip.collect.source_profiles import SOURCE_PROFILES, source_profile, source_specs
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = yaml.safe_load((ROOT / 'config' / 'sources.yaml').read_text(encoding='utf8'))
@@ -48,7 +48,7 @@ def test_start_urls_are_list_addresses_not_homepages():
 def test_custom_source_gets_group_default_profile():
     industry = source_profile({'key': 'custom_x', 'label': '새 언론', 'group': 'industry'})
     assert industry == {'label': '새 언론', 'parse': 'generic_article_link',
-                        'pagination': 'page_param'}
+                        'pagination': 'page_param', 'date_strategy': 'structured_or_context'}
     mfds = source_profile({'key': 'custom_y', 'label': '새 게시판', 'group': 'mfds'})
     assert mfds['pagination'] == 'server_period_page'
     assert mfds['parse'] == 'mfds_board_link_or_onclick'

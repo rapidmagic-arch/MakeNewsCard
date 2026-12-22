@@ -1,8 +1,8 @@
 """No-network MFDS source adapter tests: date filters, identity, partial audit."""
 from urllib.parse import parse_qs, urlparse
 
-from meditip.collect.runner import collect_source
-from meditip.collect.mfds import mfds_canonical_link, mfds_post_key
+from meditip.collect.collection_service import collect_source
+from meditip.collect.mfds_board import mfds_canonical_link, mfds_post_key
 from meditip.core.db import connect, setup
 
 
@@ -147,7 +147,7 @@ class LawsOnclickSession:
 
 
 def test_laws_board_onclick_rows_collect_directly(tmp_path):
-    from meditip.collect.mfds import mfds_list_url
+    from meditip.collect.mfds_board import mfds_list_url
     q = parse_qs(urlparse(mfds_list_url(
         'https://www.mfds.go.kr/brd/m_203/list.do', 1, '2026-12-14', '2026-12-20')).query)
     assert q['itm_seq_1'] == ['0'] and q['multi_itm_seq'] == ['0']
@@ -169,7 +169,7 @@ def test_laws_board_onclick_rows_collect_directly(tmp_path):
 
 def test_mfds_row_date_column_wins_over_title_date_and_long_row():
     """Posting date is the row's last column; title dates must not win."""
-    from meditip.collect.runner import parse_public_list
+    from meditip.collect.article_list import parse_public_list
     filler = '첨부파일 설명 ' * 80  # pushes the date column past 500 chars
     html = f'''<ul><li>
       <a href="/brd/m_207/view.do?seq=15223">「의약품 등의 안전에 관한 규칙」 일부개정고시(2026-12-01) 알림</a>

@@ -4,6 +4,7 @@
 
 ## 지킬 것
 
+- 파일명은 [PEP 8](https://peps.python.org/pep-0008/#package-and-module-names), [Google JavaScript Style Guide](https://google.github.io/styleguide/jsguide.html#file-name)에 따라 짧은 소문자와 필요할 때 밑줄을 사용한다. 역할이 드러나는 이름을 붙이되, 기능 경계가 분명한 `api.py`, `state.js`는 통일한다.
 - 명명(PEP 8): 변수·함수·모듈은 `snake_case`, 클래스는 `PascalCase`, 상수는 `UPPER_SNAKE_CASE`, 내부 전용 이름은 앞에 `_`를 붙인다.
 - 들여쓰기는 공백 4칸. 한 줄에 한 문장만 쓴다. 세미콜론으로 문장을 잇지 않는다.
 - 함수는 한 가지 일만 한다. 같은 코드가 두 번 이상 반복되면 공통 함수로 뺀다(DRY).
@@ -30,9 +31,10 @@
 
 ## 이 프로젝트 적용
 
-- 수집 제한값(건수·페이지·타임아웃)은 `meditip/collect/common.py` 상단 상수에서 관리한다.
+- 수집 한도는 `meditip/collect/source_profiles.py`, HTTP 타임아웃·응답 제한은 `meditip/collect/http_client.py`에서 관리한다.
 - 사용자 안내·오류·상태·버튼 문구는 `meditip/core/messages.py`에서 관리한다. Python은 `message()` 또는 `MessageError`, JS는 `uiText()`, HTML은 `__MSG_코드__`를 사용한다. 기사 원문, 사용자 입력, 데이터 식별자와 표시 형식은 메시지로 취급하지 않는다.
 - API 실패는 안정적인 `error_code`와 안내 문구로 반환하고, 상세 오류는 민감값을 제거하여 진단 로그로 분리한다. 수집 경고는 메시지 코드와 심각도를 함께 기록한다.
+- 신규 수집원은 `config/sources.yaml`에서 기존 기사 파싱(`parse`), 페이지 이동(`pagination`), 날짜 추출(`date_strategy`)을 독립적으로 선택한다. 날짜 변환은 `date_parsing.py`에서 공통 처리한다. 공식 승인·허가는 `approval_records.py`에서 독립 검증한다.
 - 화면별 코드는 `meditip/` 아래 기능 폴더(collect/review/edit/preview/settings/library/core/ui)에 둔다. 새 파일을 루트나 meditip 루트에 만들지 않는다.
 - API 핸들러는 기능별 `api.py`, 공통 HTTP 접근 제어와 서버 상태 관리는 core에 둔다.
 - DB 연결은 `with connect(...)`를 사용하여 성공 시 커밋, 오류 시 롤백, 종료 시 연결을 닫는다.
