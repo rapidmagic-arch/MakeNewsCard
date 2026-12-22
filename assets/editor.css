@@ -568,3 +568,6 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 .library-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:1000px){.library-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.dashboard-cover{width:180px;aspect-ratio:290/342;object-fit:cover;border-radius:8px;border:1px solid #dce7f0;display:block;margin:0 0 12px}
+.dashboard-cover[hidden]{display:none}

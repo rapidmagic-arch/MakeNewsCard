@@ -58,6 +58,7 @@ with sync_playwright() as pw:
     page.locator('[data-view=library]').click()
     page.wait_for_function("document.querySelectorAll('.library-card').length===12")
     assert page.locator('.library-cover-slot').count()==12
+    assert page.locator('.library-cover-slot img[src="assets/covers/cover-11.svg"]').count()==12
     assert '제800호' in page.locator('.library-card').first.inner_text()
     assert '확정본' in page.locator('.library-card').first.inner_text()
     assert page.locator('#openEditionDialog').is_hidden()

@@ -282,6 +282,14 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                 if p == '/assets/editor.js':
                     self._respond(200,editor_js,'application/javascript; charset=utf-8')
                     return
+                cover_match=re.fullmatch(r'/assets/covers/cover-(0[1-9]|1[0-2])\.svg',p)
+                if cover_match:
+                    cover_path=root/'assets'/'covers'/('cover-'+cover_match.group(1)+'.svg')
+                    if cover_path.is_file():
+                        self._respond(200,cover_path.read_bytes(),'image/svg+xml')
+                        return
+                    self._json({'error':'Cover not found'},404)
+                    return
                 if p == '/api/edition':
                     with connect(db_path) as con:
                         edition = get_edition(con, active['edition'])

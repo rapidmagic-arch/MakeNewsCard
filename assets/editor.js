@@ -92,7 +92,8 @@ async function loadLibrary(){
    const htmlUrl='/api/library/html?edition_id='+encodeURIComponent(e.id);
    const open=e.status==='confirmed'?'<a class="button primary" target="_blank" rel="noopener noreferrer" href="'+htmlUrl+'">확정본 보기</a><a class="button" href="'+htmlUrl+'&download=1">HTML 받기</a>':
        '<button type="button" data-resume-edition="'+esc(e.id)+'">이어서 편집</button>';
-   return '<article class="library-card"><div class="library-cover-slot" data-cover-month="'+esc(month)+'" aria-hidden="true"><span class="library-cover-placeholder">표지 자리</span></div>'+
+   const coverMonth=String(month||'1').padStart(2,'0');
+   return '<article class="library-card"><div class="library-cover-slot" data-cover-month="'+esc(month)+'"><img src="assets/covers/cover-'+coverMonth+'.svg" alt="'+esc(month)+'월 표지" loading="lazy"></div>'+
     '<div class="library-card-info"><p class="library-issue">'+issue+'</p><h4>'+esc(e.title)+'</h4>'+
     '<p class="library-date">'+dateText+'</p><p><span class="library-badge">'+esc(badge)+'</span></p>'+
     '<div class="actions">'+open+'</div></div></article>';
@@ -587,6 +588,7 @@ function updateDashboard(){if(!db)return;const ed=db.edition;
  const activeView=document.querySelector('.nav-item[aria-current="page"]')?.dataset.view;
  const locked=ed.status==='confirmed';const idLabel=ed.issue_number?'제'+ed.issue_number+'호':ed.title;
  $('headerEdition').textContent=idLabel+' · '+(locked?'확정 · 읽기 전용':'편집 가능 · 초안');$('headerEdition').classList.toggle('locked-edition',locked);$('headerEdition').hidden=!['collect','edit','preview'].includes(activeView);$('openDraftSetup').hidden=!(locked&&['edit','preview'].includes(activeView));
+ const cover=$('dashboardCover');if(cover){const m=String((ed.period_start||ed.confirmed_at||'').slice(5,7)||'01').padStart(2,'0');cover.src='assets/covers/cover-'+m+'.svg';cover.alt=m.replace(/^0/,'')+'월 표지';cover.hidden=!locked}
  const ds=$('dashboardSummary');if(ds)ds.textContent='현재 회차: '+idLabel+' · '+(locked?'확정본':'작업 중인 초안')+(ed.period_start&&ed.period_end?' · '+ed.period_start+' ~ '+ed.period_end:'');
  $('finalState').textContent=ed.status==='confirmed'?'확정본 · '+(ed.confirmed_at||''):'초안';
  syncSnapshotDownload(locked);
