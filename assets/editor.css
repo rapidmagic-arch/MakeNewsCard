@@ -503,7 +503,8 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 .process-next{margin:10px 0 0;font-size:14px}
 
 .source-url-row{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
-.source-url-row span{min-width:170px;font-size:13px}
+.source-url-row .source-url-name{min-width:170px;font-size:13px}
+.source-url-row .help-wrap{min-width:0}
 .source-url-row input{flex:1;min-width:260px}
 
 /* ui-friendly-flow: 환경설정 탭 */
