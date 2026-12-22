@@ -92,7 +92,7 @@ def fetch_approval(kind,start,end,session=None):
     if kind not in SPECS:raise ValueError('Unknown approval category')
     own=session is None
     session=session or requests.Session()
-    all_rows=[];expected=None;skipped_total=0;seen=0
+    all_rows=[];expected=None;skipped_total=0;seen=0;seen_numbers=set()
     try:
         for page in range(1,MAX_PAGES+1):
             url=approval_url(kind,start,end,page)
@@ -100,6 +100,11 @@ def fetch_approval(kind,start,end,session=None):
             total,rows,skipped=parse_approval_page(response.content,kind,start,end);skipped_total+=skipped
             if expected is None:expected=total
             if total!=expected:raise ValueError('페이지 사이 공식 조회 건수가 바뀌었습니다.')
+            # 같은 페이지가 반복되면 건수 초과보다 순번 중복이 실제 원인이다.
+            numbers=[row['number'] for row in rows]
+            if len(set(numbers))!=len(numbers) or seen_numbers.intersection(numbers):
+                raise ValueError('공식 조회 페이지가 반복되어 순번이 중복됐습니다. 잠시 후 다시 시도해 주세요.')
+            seen_numbers.update(numbers)
             seen+=len(rows)+skipped
             all_rows.extend(rows)
             if seen>total:raise ValueError('공식 조회 건수보다 많은 행이 반환됐습니다. 잠시 후 다시 시도해 주세요.')

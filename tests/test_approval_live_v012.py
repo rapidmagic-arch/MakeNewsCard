@@ -53,7 +53,7 @@ def test_verified_paging_and_repeated_page():
     assert len(session.calls)==2
     with pytest.raises(ValueError,match='순번'):
         fetch_approval('clinical',START,END,FakeSession([first,first]))
-    with pytest.raises(ValueError,match='공식 조회 건수보다'):
+    with pytest.raises(ValueError,match='건수가 바뀌었습니다'):
         fetch_approval('clinical',START,END,FakeSession([first,second.replace('총 11건','총 12건')]))
 
 def test_live_treatment_persistence_and_mixed_mode(tmp_path):
