@@ -6,6 +6,7 @@ from urllib.parse import urlsplit, parse_qs
 from bs4 import BeautifulSoup
 from .db import edition_rows,get_edition
 from .source_links import resolve_source_link, approval_search_url
+from .metadata_quality import strip_rank_prefix
 
 GROUPS={'mfds.guides':'공무원지침서/민원인안내서',
         'mfds.regulations':'입법·행정예고 / 제개정고시 / 법령',
@@ -17,7 +18,7 @@ GROUPS={'mfds.guides':'공무원지침서/민원인안내서',
 def txt(x):return escape(str(x or ''))
 
 def effective(row,key):
-    if key=='title':return row.get('title_override') if row.get('title_override') is not None else row['title']
+    if key=='title':return row.get('title_override') if row.get('title_override') is not None else strip_rank_prefix(row['title'])
     if key=='summary':
         return (row.get('summary_override') if row.get('summary_override') is not None else
                 row.get('summary_source',''))

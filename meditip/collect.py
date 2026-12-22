@@ -11,6 +11,7 @@ from urllib.parse import urljoin, urlparse, parse_qs, parse_qsl, urlencode, urls
 import requests
 from bs4 import BeautifulSoup
 from .db import save_item, log_run
+from .metadata_quality import strip_rank_prefix
 
 UA='MeditipNewsletterMVP/0.1 (public metadata; manual newsletter review)'
 DATE_RE=re.compile(r'(?<!\d)((?:20\d\d)[.\-/](?:0?[1-9]|1[0-2])[.\-/](?:0?[1-9]|[12]\d|3[01]))(?!\d)')
@@ -52,7 +53,7 @@ def parse_feed(content,base,source_key,section):
             for x in el:
                 if x.tag.rsplit('}',1)[-1]==name:return (x.text or '').strip()
             return ''
-        title=re.sub(r'\s+',' ',BeautifulSoup(child('title'),'html.parser').get_text(' ',strip=True))
+        title=strip_rank_prefix(re.sub(r'\s+',' ',BeautifulSoup(child('title'),'html.parser').get_text(' ',strip=True)))
         url=''
         if is_atom:
             for link in el:
@@ -80,11 +81,12 @@ def _linked_title(anchor):
         candidates.append(' '.join(el.get_text(' ',strip=True).split()))
     candidates.append(raw)
     for title in candidates:
+        title=strip_rank_prefix(title)
         if 8 <= len(title) <= 190 and '\n' not in title:
             return title, 'metadata_only', raw
     if len(raw) >= 8:
         # Display a clearly *unverified* excerpt while preserving the complete link text as evidence.
-        return '[제목 확인 필요] '+raw[:85]+('…' if len(raw)>85 else ''), 'needs_title_review', raw
+        return '[제목 확인 필요] '+strip_rank_prefix(raw)[:85]+('…' if len(raw)>85 else ''), 'needs_title_review', raw
     return None, 'needs_title_review', raw
 
 
@@ -117,7 +119,7 @@ def parse_medicaltimes_list(content,base,section):
         if not sid:continue
         heading=a.select_one('.headLine')
         date_node=a.select_one('.newsList_cont_date')
-        title=' '.join(heading.get_text(' ',strip=True).split()) if heading else ''
+        title=strip_rank_prefix(' '.join(heading.get_text(' ',strip=True).split())) if heading else ''
         raw_date=date_node.get_text(' ',strip=True) if date_node else ''
         date=norm_date(raw_date)
         row=dict(source_key='medicaltimes',source_group='industry',section=section,
@@ -222,7 +224,7 @@ def parse_medicaltimes_detail(content,url):
     headings=soup.select('.viewTitle_wrap #NewsTitle')
     dates=soup.select('.viewTitle_wrap .date_info span')
     if len(headings)!=1:raise ValueError('원문 제목을 확인할 수 없습니다.')
-    title=' '.join(headings[0].get_text(' ',strip=True).split())
+    title=strip_rank_prefix(' '.join(headings[0].get_text(' ',strip=True).split()))
     if title_needs_review({'source_key':'medicaltimes','title':title}):raise ValueError('원문 제목 검증 실패')
     published={norm_date(n.get_text(' ',strip=True)) for n in dates if n.get_text(' ',strip=True).startswith('발행날짜:')}
     if len(published)!=1 or None in published:raise ValueError('원문 발행일을 확인할 수 없습니다.')
