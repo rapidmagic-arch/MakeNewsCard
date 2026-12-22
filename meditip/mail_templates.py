@@ -36,7 +36,8 @@ def render_outlook_cards(con, edition_id, final=False, preview=False):
         url,_ = resolve_source_link(row)
         if urlsplit(url).scheme not in ('http', 'https'):
             return h(effective(row, 'title'))
-        return '<a href="' + h(url) + '" style="color:#12669b;text-decoration:underline">' + h(effective(row, 'title')) + '</a>'
+        return ('<a href="' + h(url) + '" target="_blank" rel="noopener" '
+                'style="color:#12669b;text-decoration:underline">' + h(effective(row, 'title')) + '</a>')
 
     def item_cell(row, top=False):
         summary = effective(row, 'summary')
@@ -55,7 +56,7 @@ def render_outlook_cards(con, edition_id, final=False, preview=False):
     def section_title(title,url=None):
         return ('<tr><td style="padding:28px 20px 11px;border-bottom:2px solid #216a98">'
                 '<p style="font-family:Arial,Malgun Gothic,sans-serif;font-size:18px;line-height:24px;'
-                'font-weight:bold;color:#174769;margin:0">' + ('<a href="'+h(url)+'" style="color:inherit">'+h(title)+'</a>' if url else h(title)) + '</p></td></tr>')
+                'font-weight:bold;color:#174769;margin:0">' + ('<a href="'+h(url)+'" target="_blank" rel="noopener" style="color:inherit">'+h(title)+'</a>' if url else h(title)) + '</p></td></tr>')
 
     def article_rows(entries, label_mode='date'):
         result = []

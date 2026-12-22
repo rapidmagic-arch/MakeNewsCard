@@ -42,3 +42,4 @@ def test_same_article_once_across_sections(tmp_path):
             con.execute("UPDATE editions SET template_id=? WHERE id='w'",(template_id,));con.commit()
             html=render(con,'w',TEMPLATE,preview=True)
             assert html.count('중복 기사 제목')==1,template_id
+            assert 'target="_blank"' in html and 'rel="noopener"' in html,template_id

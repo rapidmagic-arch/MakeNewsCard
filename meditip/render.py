@@ -29,7 +29,7 @@ def link(x):
     from urllib.parse import urlsplit
     url,_=resolve_source_link(x)
     if urlsplit(url).scheme not in ('http','https'):return txt(effective(x,'title'))
-    return f'<a style="color:#1c3854;text-decoration:underline" href="{escape(url,quote=True)}">{txt(effective(x,"title"))}</a>'
+    return f'<a style="color:#1c3854;text-decoration:underline" target="_blank" rel="noopener" href="{escape(url,quote=True)}">{txt(effective(x,"title"))}</a>'
 
 def _display_identity(row):
     url=urlsplit(row.get('url') or '')
@@ -167,7 +167,7 @@ def approval_table(items,kind,final=False,exclude=()):
         date=r.get('published_at') or ''
         label=txt(title)
         if url:
-            label='<a style="color:#1c3854;text-decoration:underline" href="'+escape(url,quote=True)+'">'+label+'</a>'
+            label='<a style="color:#1c3854;text-decoration:underline" target="_blank" rel="noopener" href="'+escape(url,quote=True)+'">'+label+'</a>'
         # 날짜+제목: 줄바꿈된 두 번째 줄이 제목 시작 위치에 맞는다.
         parts.append('<tr><td valign="top" style="padding:0 8px 0 0;white-space:nowrap">'+txt(date)+'</td>'
                      '<td valign="top" style="overflow-wrap:anywhere">'+label+'</td></tr>')
@@ -280,7 +280,7 @@ def render(con,edition_id,template_path,final=False,preview=False,template_id=No
             if table:
                 approval_shown+=selected_rows
                 if kind=='treatment':
-                    node.append(BeautifulSoup('<p style="color:#2980b9;font-weight:bold"><a style="color:inherit" href="'+escape(approval_search_url('treatment',edition['period_start'],edition['period_end']),quote=True)+'">치료목적 사용승인</a></p>','html.parser'))
+                    node.append(BeautifulSoup('<p style="color:#2980b9;font-weight:bold"><a style="color:inherit" target="_blank" rel="noopener" href="'+escape(approval_search_url('treatment',edition['period_start'],edition['period_end']),quote=True)+'">치료목적 사용승인</a></p>','html.parser'))
                 node.append(BeautifulSoup(table,'html.parser'))
     for slot, heading in (('company-heading','이번 호 Meditip 주요 소식'),
                           ('industry-heading','한 주간 제약 산업 및 제도 업데이트 ('+edition['period_start']+' ~ '+edition['period_end']+')')):
@@ -330,6 +330,11 @@ def render(con,edition_id,template_path,final=False,preview=False,template_id=No
         for t in list(soup.find_all(string=True)):
             if any(marker in str(t) for marker in ('[원본 로고 이미지','[원본 배너 이미지','[담당자 연락처]','[담당자 이메일]','[수신거부]','[unsubscription]')):
                 t.replace_with('')
+    # 미리보기 iframe 안에서 열리면 차단되므로 외부 링크는 전부 새 창으로 연다.
+    # 메일 HTML에서도 원문을 새 창으로 여는 것이 같은 방식이다.
+    for a in soup.find_all('a',href=True):
+        if urlsplit(a['href']).scheme in ('http','https'):
+            a['target']='_blank';a['rel']='noopener'
     publication=soup.select_one('[data-publication-slot]')
     if publication:
         period=edition['period_start']+' ~ '+edition['period_end']
