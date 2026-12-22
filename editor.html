@@ -49,7 +49,7 @@
 <section class="surface airy" aria-label="승인 및 허가현황 등록">
 <h3>승인·허가현황</h3><p class="guide">승인·허가 자료는 위 수집 사이트에서 함께 수집합니다. 원문은 아래 링크에서 바로 확인할 수 있어요.</p>
 <div class="actions approval-links"><a id="approvalClinicalLink" class="button" href="https://nedrug.mfds.go.kr/searchClinic" target="_blank" rel="noopener noreferrer">임상시험 원문</a><a id="approvalTreatmentLink" class="button" href="https://nedrug.mfds.go.kr/pbp/CCBBQ01" target="_blank" rel="noopener noreferrer">치료목적 원문</a><a id="approvalDrugLink" class="button" href="https://nedrug.mfds.go.kr/pbp/CCBAE01" target="_blank" rel="noopener noreferrer">품목허가 원문</a></div>
-<details class="approval-collect"><summary>승인·허가 CSV 수동 등록 (필요할 때만)</summary>
+<details class="approval-collect" hidden><summary>승인·허가 CSV 수동 등록 (필요할 때만)</summary>
 <div class="upload-block"><label>CSV 자료 유형<select id="approvalKind"><option value="clinical">임상시험 승인</option><option value="treatment">치료목적 사용승인</option><option value="drug">의약품 허가</option></select></label><label class="field-label" for="approvalFile">CSV 수동 등록</label><label class="file-drop" data-drop-input="approvalFile"><span class="drop-title">CSV 파일 선택 또는 끌어놓기</span><input id="approvalFile" type="file" accept=".csv,text/csv" aria-label="승인·허가 CSV"><span class="drop-filename" aria-live="polite">2.5MB 이하 · CSV</span></label><div class="actions"><button id="importApproval" type="button">CSV 등록</button></div></div>
 </details>
 <p id="approvalStatus" class="status" role="status" aria-live="polite"></p></section>

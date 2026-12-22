@@ -123,12 +123,12 @@ with tempfile.TemporaryDirectory() as tmp:
         # ui-friendly-flow: 승인·허가 수집·CSV 영역은 접힌 고급 영역 안에 있고 원문 링크만 기본 노출된다.
         expect(page.locator('.approval-controls')).to_have_count(0)
         expect(page.locator('.upload-block')).to_be_hidden()
-        expect(page.locator('.approval-collect > summary')).to_be_visible()
+        expect(page.locator('.approval-collect')).to_be_hidden()  # CSV 수동 등록은 일단 숨김
         expect(page.locator('#approvalClinicalLink')).to_be_visible()
         expect(page.locator('#approvalTreatmentLink')).to_be_visible()
         expect(page.locator('#approvalDrugLink')).to_be_visible()
-        # 접힌 영역을 펼쳐 기존 수집·CSV 흐름을 그대로 검증한다.
-        page.locator('.approval-collect > summary').click()
+        # 숨긴 영역을 테스트에서만 드러내 기존 수집·CSV 흐름을 그대로 검증한다.
+        page.locator('.approval-collect').evaluate('el=>{el.hidden=false;el.open=true}')
         expect(page.locator('#collectApproval')).to_have_count(0)
         expect(page.locator('.upload-block')).to_be_visible()
         page.locator('#approvalKind').select_option('drug')
