@@ -129,3 +129,13 @@ def test_jobs_have_atomic_terminal_state(tmp_path):
     assert snapshot["state"] == "failed"
     assert "offline failure" in snapshot["error"]
     assert snapshot["finished_at"]
+
+
+def test_library_cover_inventory_contains_only_monthly_variants():
+    expected = {
+        f"month-{month:02d}-week-{week:02d}.svg"
+        for month in range(1, 13)
+        for week in range(1, 5)
+    }
+    actual = {p.name for p in (ASSETS / "covers").glob("*.svg")}
+    assert actual == expected
