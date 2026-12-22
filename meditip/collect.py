@@ -134,24 +134,73 @@ def parse_medicaltimes_list(content,base,section):
 
 
 
+PAGE_PARAM_NAMES=('page','pageno','page_no','pg','p','pagenum','page_num','currentpage','current_page','pageindex','page_index','curpage','pagenumber')
+
+def _page_param(query):
+    for k,v in parse_qsl(query,keep_blank_values=True):
+        if k.lower() in PAGE_PARAM_NAMES and v.isdecimal():
+            return k,int(v)
+    return None,None
+
+
+def _medicaltimes_current_page(soup,current_url):
+    _,page_no=_page_param(urlsplit(current_url).query)
+    if page_no:return page_no
+    for el in soup.select('a.on,a.active,a.current,span.on,span.active,span.current,strong.on'):
+        label=' '.join(el.get_text(' ',strip=True).split())
+        if label.isdecimal():return int(label)
+    return 1
+
+
+def _medicaltimes_form_url(soup,current_url,target):
+    """Build a page URL from the list page's own form fields (JS pagination)."""
+    fields={}
+    page_fields=set()
+    for form in soup.find_all('form'):
+        for field in form.find_all('input'):
+            name=field.get('name')
+            if not name:continue
+            if name.lower() in PAGE_PARAM_NAMES:page_fields.add(name)
+            elif (field.get('type') or 'text').lower() in ('hidden','text'):
+                fields.setdefault(name,field.get('value') or '')
+    if len(page_fields)!=1:return None
+    query=dict(parse_qsl(urlsplit(current_url).query,keep_blank_values=True))
+    for name,value in fields.items():query.setdefault(name,value)
+    query[page_fields.pop()]=str(target)
+    return urlunsplit(('https','www.medicaltimes.com','/Main/News/List.html',urlencode(query),''))
+
+
 def medicaltimes_next_url(content,current_url,seen_urls):
-    """Follow the list page's own pagination links; do not guess parameter names."""
+    """Follow the list page's own pagination; never guess parameter names.
+
+    Numeric labels decide the target page, so an unrecognised parameter name
+    cannot reorder pages lexicographically (10 before 2) or send the scan
+    back to page 1. JavaScript pagination anchors are rebuilt from the
+    page's own form fields.
+    """
     soup=BeautifulSoup(content,'html.parser')
+    current=_medicaltimes_current_page(soup,current_url)
     candidates=[]
     for a in soup.find_all('a',href=True):
-        href=urljoin(current_url,a['href']);u=urlsplit(href)
-        if u.scheme!='https' or u.hostname!='www.medicaltimes.com' or u.path!='/Main/News/List.html':
-            continue
-        if href in seen_urls or href==current_url:continue
         label=' '.join(a.get_text(' ',strip=True).split())
-        q=dict(parse_qsl(u.query,keep_blank_values=True))
-        page_no=None
-        for k,v in q.items():
-            if k.lower() in ('page','pageno','page_no','pg','p') and v.isdecimal():
-                page_no=int(v);break
-        # Pagination anchors are numeric or next/last style labels.
-        if label.isdecimal() or label in ('다음','다음페이지','>','›','»','Next','next') or page_no is not None:
-            candidates.append((page_no if page_no is not None else 10**9,href))
+        if label.isdecimal():target=int(label)
+        elif label in ('다음','다음페이지','>','›','»','Next','next'):target=None
+        else:continue
+        if target is not None and target<=current:continue
+        href=urljoin(current_url,a['href']);u=urlsplit(href)
+        if u.scheme=='https' and u.hostname=='www.medicaltimes.com' and u.path=='/Main/News/List.html':
+            url=href
+            if target is None:
+                _,target=_page_param(u.query)
+        else:
+            if target is None:
+                numbers=re.findall(r'\d+',(a.get('onclick') or '')+' '+a['href'])
+                target=int(numbers[-1]) if numbers else None
+            if target is None or target<=current:continue
+            url=_medicaltimes_form_url(soup,current_url,target)
+            if url is None:continue
+        if url in seen_urls or url==current_url:continue
+        candidates.append((target if target is not None else 10**9,url))
     if not candidates:return None
     candidates.sort()
     return candidates[0][1]
@@ -269,7 +318,7 @@ def collect_source(con,spec,start,end,mode='board',max_pages=2,delay=1.1,session
             issues.append('RSS discovery only; list-page coverage must be checked independently')
         else:
             if not 1<=max_pages<=50:raise ValueError('max_pages must be 1..50')
-            page_limit=30 if key=='medicaltimes' else max_pages
+            page_limit=50 if key=='medicaltimes' else max_pages
             next_url=spec['url'];seen_urls=set()
             for page in range(1,page_limit+1):
                 url=(mfds_list_url(spec['url'],page,start,end) if grp=='mfds'
@@ -298,6 +347,10 @@ def collect_source(con,spec,start,end,mode='board',max_pages=2,delay=1.1,session
                 if key=='medicaltimes':
                     # Stop once the whole page is older than the period: normal end.
                     if dated and max(dated)<start:
+                        break
+                    if page>=page_limit:
+                        if dated and min(dated)>=start:
+                            issues.append(f'확인 필요: 최대 {page_limit}페이지까지 읽었으나 수집 기간 시작일 이전 기사에 닿지 못했습니다. 기간을 나눠 수집해 주세요.')
                         break
                     nxt=medicaltimes_next_url(r.content,r.url,seen_urls)
                     if nxt is None:

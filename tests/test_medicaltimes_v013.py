@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
-from meditip.collect import parse_public_list,parse_medicaltimes_detail
+from meditip.collect import parse_public_list,parse_medicaltimes_detail,medicaltimes_next_url
 from meditip.metadata_quality import title_needs_review
 from meditip.db import connect,setup,ensure_edition,save_item,edition_rows
 from meditip.edition import prepare,update_decision,set_top_order,repair_medicaltimes_metadata,group_proposal
@@ -79,3 +79,24 @@ def test_repair_preserves_human_decisions_and_frozen_issue(tmp_path):
         contact=soup.select_one('[data-contact-slot]')
         footer=soup.select_one('[data-image-slot="footer"]')
         assert contact.parent.parent==footer.parent.parent and contact.parent!=footer.parent
+
+
+def _pagination(labels,href):
+    return ''.join(f'<a href="{href.format(n=n)}">{n}</a>' for n in labels)
+
+def test_next_url_uses_numeric_label_not_href_order():
+    # Unrecognised parameter name: href sorting would visit 1, then 10, then 2.
+    html=_pagination(range(1,11),'https://www.medicaltimes.com/Main/News/List.html?PageNum={n}')
+    assert medicaltimes_next_url(html,BASE,{BASE}).endswith('PageNum=2')
+
+def test_next_url_does_not_go_back_to_first_page():
+    html=_pagination(range(1,11),'https://www.medicaltimes.com/Main/News/List.html?PageNum={n}')
+    html+='<a href="https://www.medicaltimes.com/Main/News/List.html?PageNum=11">&gt;</a>'
+    current=BASE+'?PageNum=10'
+    assert medicaltimes_next_url(html,current,{BASE,current}).endswith('PageNum=11')
+
+def test_next_url_rebuilds_javascript_pagination_from_form():
+    html='<form><input type="hidden" name="MainCate" value="">'
+    html+='<input type="hidden" name="PageNum" value="1"></form>'
+    html+=''.join(f'<a href="javascript:void(0)" onclick="goPage({n})">{n}</a>' for n in range(1,11))
+    assert medicaltimes_next_url(html,BASE,{BASE}).endswith('PageNum=2')
