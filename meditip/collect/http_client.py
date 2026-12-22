@@ -9,6 +9,15 @@ CONNECT_TIMEOUT_SECONDS = 5
 READ_TIMEOUT_SECONDS = 15
 FIRST_PAGE_READ_TIMEOUT_SECONDS = 40
 MAX_RESPONSE_BYTES = 8_000_000
+# This public HTML list returns page 1 repeatedly for generic Accept requests.
+# Keep the actual collector identity; request the documented HTML representation.
+SOURCE_REQUEST_HEADERS = {
+    "medisobizanews": {"Accept": "text/html,application/xhtml+xml"},
+}
+
+
+def source_request_headers(key):
+    return dict(SOURCE_REQUEST_HEADERS.get(key, {}))
 
 
 def read_timeout_for(key, page, profile=None):

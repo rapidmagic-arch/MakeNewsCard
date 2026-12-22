@@ -18,7 +18,7 @@ from meditip.collect.adapters.mfds_board import (
     mfds_rss_ids,
     mfds_rss_records,
 )
-from meditip.collect.http_client import get, read_timeout_for
+from meditip.collect.http_client import get, read_timeout_for, source_request_headers
 from meditip.collect.source_profiles import (
     MAX_RECORDS_LIMIT,
     MAX_RECORDS_PER_SOURCE,
@@ -127,7 +127,11 @@ def collect_source(
                 if url in seen_urls:
                     break
                 seen_urls.add(url)
-                headers = more.headers if more is not None and page > 1 else None
+                headers = (
+                    more.headers
+                    if more is not None and page > 1
+                    else source_request_headers(key)
+                )
                 r = get(
                     session,
                     url,

@@ -29,7 +29,7 @@ def test_start_urls_are_list_addresses_not_homepages():
         path = urlparse(spec['url']).path
         assert path not in ('', '/'), spec['key']
     by_key = {s['key']: s for s in source_specs(CONFIG)}
-    assert by_key['medisobizanews']['url'].endswith('articleList.html?box_idxno=&view_type=sm')
+    assert by_key['medisobizanews']['url'].endswith('articleList.html?page=1&sc_order_by=E')
     assert by_key['kpanews']['pagination'] == 'load_more_page'
     assert by_key['yakup']['pagination'] == 'offset_num_start'
     assert by_key['medicaltimes']['parse'] == 'medicaltimes_card'

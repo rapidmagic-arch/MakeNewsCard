@@ -177,3 +177,60 @@ def test_kpanews_official_list_fetches_two_older_pages(tmp_path):
         and result["undated"] == 0
     )
     assert len(session.calls) == 4
+
+
+def test_medisobi_requests_html_and_follows_dynamic_total(tmp_path):
+    from meditip.collect.collection_service import collect_source
+    from meditip.core.db import connect, setup
+
+    class Response:
+        def __init__(self, url, body):
+            self.url = url
+            self.content = body.encode("utf8")
+
+        def raise_for_status(self):
+            pass
+
+    class Session:
+        def __init__(self):
+            self.pages = []
+
+        def get(self, url, **kwargs):
+            query = parse_qs(urlsplit(url).query)
+            page = int(query.get("page", ["1"])[0])
+            self.pages.append(page)
+            assert kwargs["headers"].get("Accept") == "text/html,application/xhtml+xml"
+            if page > 1:
+                assert query["total"] == ["123456"]
+                assert query["sc_order_by"] == ["E"]
+            date = {1: "2026-12-20", 2: "2026-12-14", 3: "2026-12-13"}[page]
+            return Response(
+                url,
+                f'<ul id="section-list"><li><h4 class="titles"><a href="/news/articleView.html?idxno={145885 + page}">테스트 뉴스 기사 제목</a></h4><em class="info dated">{date} 12:00</em></li></ul><a href="?page={page + 1}&total=123456&sc_order_by=E">{page + 1}</a>',
+            )
+
+    spec = {
+        "key": "medisobizanews",
+        "group": "industry",
+        "url": "https://www.medisobizanews.com/news/articleList.html?page=1&sc_order_by=E",
+        "pagination": "page_param",
+        "parse": "generic_article_link",
+        "list_selector": "#section-list li",
+        "link_selector": "h4.titles a",
+        "date_strategy": "dedicated_list_date",
+        "date_selector": "em.info.dated",
+    }
+    session = Session()
+    with connect(tmp_path / "news.db") as con:
+        setup(con)
+        result = collect_source(
+            con,
+            spec,
+            "2026-12-14",
+            "2026-12-20",
+            session=session,
+            delay=0,
+            max_records=500,
+        )
+    assert session.pages == [1, 2, 3]
+    assert result["in_period_records"] == 2 and result["undated"] == 0
