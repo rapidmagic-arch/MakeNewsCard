@@ -86,13 +86,15 @@ async function loadLibrary(){
   $('libraryPrev').disabled=data.page<=1;$('libraryNext').disabled=data.page>=data.pages;
   $('libraryGrid').innerHTML=data.items.map(e=>{
    const badge=e.status==='confirmed'?'확정본':'작업 중';
-   const caption=e.issue_number?'제'+esc(e.issue_number)+'호':esc(e.title);
+   const issue=e.issue_number?'제'+esc(e.issue_number)+'호':'호수 미정';
+   const dateText=e.period_start&&e.period_end?esc(e.period_start)+' ~ '+esc(e.period_end):esc((e.confirmed_at||e.created_at||'').slice(0,10));
+   const month=String((e.period_start||e.confirmed_at||e.created_at||'').slice(5,7)).replace(/^0/,'');
    const htmlUrl='/api/library/html?edition_id='+encodeURIComponent(e.id);
    const open=e.status==='confirmed'?'<a class="button primary" target="_blank" rel="noopener noreferrer" href="'+htmlUrl+'">확정본 보기</a><a class="button" href="'+htmlUrl+'&download=1">HTML 받기</a>':
        '<button type="button" data-resume-edition="'+esc(e.id)+'">이어서 편집</button>';
-   return '<article class="library-card"><div class="library-cover"><span class="library-icon">▤</span><strong>'+caption+'</strong><small>'+esc(badge)+'</small></div>'+
-    '<div class="library-card-info"><h4>'+esc(e.title)+'</h4>'+
-    ''+
+   return '<article class="library-card"><div class="library-cover-slot" data-cover-month="'+esc(month)+'" aria-hidden="true"><span class="library-cover-placeholder">표지 자리</span></div>'+
+    '<div class="library-card-info"><p class="library-issue">'+issue+'</p><h4>'+esc(e.title)+'</h4>'+
+    '<p class="library-date">'+dateText+'</p><p><span class="library-badge">'+esc(badge)+'</span></p>'+
     '<div class="actions">'+open+'</div></div></article>';
   }).join('')||'<p class="muted library-empty">해당 조건의 뉴스레터가 없어.</p>';
  }catch(err){$('libraryMessage').textContent='도서관 조회 오류: '+err.message;$('libraryGrid').innerHTML=''}
@@ -573,14 +575,14 @@ $('importAi').addEventListener('click',async()=>{const file=$('aiJsonFile').file
   const r=await api('/api/ai/import',{filename:file.name,content:await fileBase64(file)});$('industryFeedback').textContent='GPT 제안 '+r.analysed+'건 등록 · 사용자가 수록 버튼을 눌러야 적용돼'+(r.managed_file?' · 원본 보관 완료':'');await load();clearDrop('aiJsonFile');}
  catch(e){$('industryFeedback').textContent='GPT JSON 오류: '+e.message}
 });
-const titles={dashboard:'뉴스레터 도서관',collect:'자료 수집',edit:'기사 검토·편집',preview:'미리보기·확정',settings:'환경설정'};
+const titles={dashboard:'대시보드',library:'뉴스레터 도서관',collect:'자료 수집',edit:'기사 검토·편집',preview:'미리보기·확정',settings:'환경설정'};
 function openView(name){if(!titles[name])return;
  if(name!=='edit'&&detailDirty&&!confirm('저장하지 않은 기사 편집 내용이 있어. 이동할까?'))return;
  if(name!=='edit'){detailDirty=false;detailItemId=null;document.body.classList.remove('drawer-open');$('detailBackdrop').hidden=true;$('detailPanel').classList.remove('is-open');}
  document.querySelectorAll('.view-panel').forEach(x=>x.hidden=x.id!=='view-'+name);
  document.querySelectorAll('.nav-item').forEach(x=>x.setAttribute('aria-current',x.dataset.view===name?'page':'false'));
  $('pageHeading').textContent=titles[name];
- $('headerEdition').hidden=!(db&&['collect','edit','preview'].includes(name));$('openEditionDialog').hidden=!(name==='edit'||name==='preview');$('openDraftSetup').hidden=!(db?.edition?.status==='confirmed'&&['edit','preview'].includes(name));if(name==='dashboard')loadLibrary();
+ $('headerEdition').hidden=!(db&&['collect','edit','preview'].includes(name));$('openEditionDialog').hidden=!(name==='edit'||name==='preview');$('openDraftSetup').hidden=!(db?.edition?.status==='confirmed'&&['edit','preview'].includes(name));if(name==='library')loadLibrary();
  if(name==='edit'&&db)render();if(name==='preview')refreshPreview();if(name==='settings')loadSettings().catch(e=>{$('settingAi').textContent=e.message});}
 document.querySelectorAll('[data-view],[data-go]').forEach(x=>x.addEventListener('click',()=>openView(x.dataset.view||x.dataset.go)));
 
@@ -588,6 +590,7 @@ function updateDashboard(){if(!db)return;const ed=db.edition;
  const activeView=document.querySelector('.nav-item[aria-current="page"]')?.dataset.view;
  const locked=ed.status==='confirmed';const idLabel=ed.issue_number?'제'+ed.issue_number+'호':ed.title;
  $('headerEdition').textContent=idLabel+' · '+(locked?'확정 · 읽기 전용':'편집 가능 · 초안');$('headerEdition').classList.toggle('locked-edition',locked);$('headerEdition').hidden=!['collect','edit','preview'].includes(activeView);$('openDraftSetup').hidden=!(locked&&['edit','preview'].includes(activeView));
+ const ds=$('dashboardSummary');if(ds)ds.textContent='현재 회차: '+idLabel+' · '+(locked?'확정본':'작업 중인 초안')+(ed.period_start&&ed.period_end?' · '+ed.period_start+' ~ '+ed.period_end:'');
  $('finalState').textContent=ed.status==='confirmed'?'확정본 · '+(ed.confirmed_at||''):'초안';
  syncSnapshotDownload(locked);
  $('templateChoice').value=ed.template_id||'classic';

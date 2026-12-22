@@ -556,3 +556,15 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 .app-main .queue-check-actions[hidden]{display:none}
 .app-main .candidate-card .queue-checks{margin-left:0}
 @media(max-width:680px){.app-main .queue-checks{margin-left:0}}
+
+/* 뉴스레터 도서관: 표지 이미지는 나중에 교체, 지금은 자리만 둔다. */
+.dashboard-surface{padding:22px;margin:0 0 16px}
+.library-cover-slot{aspect-ratio:3/4;background:#eef2f6;border-bottom:1px solid #dce7f0;display:flex;align-items:center;justify-content:center}
+.library-cover-placeholder{color:#8aa0b4;font-size:13px;letter-spacing:.08em}
+.library-cover-slot img{width:100%;height:100%;object-fit:cover;display:block}
+.library-issue{font-size:15px;font-weight:750;color:#173751}
+.library-date{color:#48647b;font-size:12px}
+.library-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#e5f5eb;color:#246242;font-size:11px;font-weight:700}
+.library-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1000px){.library-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

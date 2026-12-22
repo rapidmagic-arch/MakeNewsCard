@@ -55,7 +55,11 @@ with sync_playwright() as pw:
     page=browser.new_page(viewport={'width':1280,'height':900});errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(html,wait_until='load')
+    page.locator('[data-view=library]').click()
     page.wait_for_function("document.querySelectorAll('.library-card').length===12")
+    assert page.locator('.library-cover-slot').count()==12
+    assert '제800호' in page.locator('.library-card').first.inner_text()
+    assert '확정본' in page.locator('.library-card').first.inner_text()
     assert page.locator('#openEditionDialog').is_hidden()
     page.locator('#libraryNext').click()
     assert page.locator('.library-card').count()==3

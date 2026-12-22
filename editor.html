@@ -3,6 +3,7 @@
 <body><div class="app-shell"><aside class="sidebar" aria-label="업무 메뉴">
 <div class="brand">MakeNewsCard<small>MEDiTIP NEWSLETTER</small></div>
 <button class="nav-item" data-view="dashboard" aria-current="page">▦ 대시보드</button>
+<button class="nav-item" data-view="library">▤ 뉴스레터 도서관</button>
 <button class="nav-item" data-view="collect">1 · 자료 수집</button>
 <button class="nav-item" data-view="edit">2 · 기사 검토·편집</button>
 <button class="nav-item" data-view="preview">3 · 미리보기·확정</button>
@@ -14,7 +15,14 @@
 <label for="editionPicker">이동할 회차</label><select id="editionPicker"></select>
 <div class="actions"><button id="applyEditionSwitch" class="primary">회차 열기</button><button id="closeEditionDialog">취소</button></div></dialog>
 <main><section class="view-panel" id="view-dashboard">
+<section class="surface dashboard-surface" aria-label="대시보드">
+ <h3>대시보드</h3>
+ <p class="status" id="dashboardSummary">현재 회차 정보를 불러오는 중입니다.</p>
+ <div class="actions"><button type="button" data-go="collect">자료 수집 시작</button><button type="button" data-go="library">뉴스레터 도서관 보기</button></div>
+</section></section>
+<section class="view-panel" id="view-library" hidden>
 <section class="surface library-surface" aria-label="뉴스레터 도서관">
+ <h3>뉴스레터 도서관</h3>
  
  <div class="library-filters"><label>상태 <select id="libraryStatus"><option value="confirmed">확정본</option><option value="draft">작업 중인 초안</option><option value="all">전체 회차</option></select></label>
  <label>찾기 <input id="librarySearch" type="search" placeholder="제목 · 회차번호 · 날짜" maxlength="100"></label><button id="librarySearchButton">검색</button></div>
