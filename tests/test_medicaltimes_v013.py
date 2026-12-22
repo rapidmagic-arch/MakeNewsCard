@@ -122,3 +122,9 @@ def test_list_date_formats():
     assert norm_date('2026-12-20 13:32:43 진단')=='2026-12-20'
     assert norm_date('2026.12.20')=='2026-12-20'
     assert norm_date('2026년 12월 20일')=='2026-12-20'
+
+def test_start_url_page_zero_normalized_to_one():
+    from meditip.collect import normalize_start_url
+    url='https://www.medicaltimes.com/Main/News/List.html?page=0&MainCate=&keyword='
+    assert normalize_start_url(url)=='https://www.medicaltimes.com/Main/News/List.html?page=1&MainCate=&keyword='
+    assert normalize_start_url(url.replace('page=0','page=1'))==url.replace('page=0','page=1')

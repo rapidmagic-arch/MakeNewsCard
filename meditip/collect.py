@@ -85,7 +85,7 @@ def norm_date(text):
 def get(session,url,allowed_domain):
     p=urlparse(url)
     if p.scheme!='https' or p.hostname!=allowed_domain:raise ValueError('Unapproved source domain')
-    res=session.get(url,timeout=(7,18),headers={'User-Agent':UA},allow_redirects=True)
+    res=session.get(url,timeout=(5,15),headers={'User-Agent':UA,'Accept-Encoding':'gzip, deflate'},allow_redirects=True)
     res.raise_for_status()
     if urlparse(res.url).hostname!=allowed_domain: raise ValueError('Redirect crossed source domain')
     if len(res.content)>8_000_000:raise ValueError('Response too large')
@@ -482,7 +482,23 @@ def mfds_rss_records(session,spec,domain):
     return records,feeds
 
 
-def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_SOURCE,delay=1.1,session=None,edition_id=None):
+def normalize_start_url(url):
+    """Industry list scans start at page 1, never page 0.
+
+    A saved source URL can carry page=0 (medicaltimes); requesting it
+    wastes a slow round-trip and can repeat the first page. Rewrite a
+    zero page parameter to 1, keeping every other parameter.
+    """
+    base=urlsplit(url)
+    query=dict(parse_qsl(base.query,keep_blank_values=True))
+    name,page_no=_page_param(base.query)
+    if name and page_no==0:
+        query[name]='1'
+        return urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
+    return url
+
+
+def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_SOURCE,delay=0.3,session=None,edition_id=None):
     """Collect metadata; never label a limited or unverified scan as complete.
 
     Pages are followed until the period start is reached, keeping at most
@@ -516,7 +532,7 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
             if truncated:issues.append(cap_issue)
             issues.append('RSS discovery only; list-page coverage must be checked independently')
         else:
-            next_url=spec['url'];seen_urls=set();prev_signature=None
+            next_url=normalize_start_url(spec['url']);seen_urls=set();prev_signature=None
             for page in range(1,MAX_SCAN_PAGES+1):
                 url=(mfds_list_url(spec['url'],page,start,end) if grp=='mfds'
                      else next_url)
