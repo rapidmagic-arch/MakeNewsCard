@@ -16,7 +16,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def offline_official(kind,start,end):
     if kind!='treatment':raise ValueError('test source unavailable')
     content=(ROOT/'fixtures/approval_treatment_20261116_page1.html').read_bytes()
-    total,rows=parse_approval_page(content,kind,start,end)
+    total,rows,_skipped=parse_approval_page(content,kind,start,end)
     return dict(total=total,pages=1,rows=rows,query_url=approval_url(kind,start,end))
 server.fetch_approval=offline_official
 server.fetch_medicaltimes_detail=lambda url:{'title':'메디팁 시장 테스트 기사','published_at':'2026-11-17'}

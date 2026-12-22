@@ -235,7 +235,7 @@ function showCollection(j){
  if(!isRunning&&collectionWasActive){collectionWasActive=false;load().catch(e=>{$('feedback').textContent=e.message})}
 }
 async function pollCollection(){if(pollBusy)return;pollBusy=true;try{const r=await fetch('/api/collection');if(r.ok)showCollection(await r.json())}catch(err){$('collectionState').textContent='상태 조회 오류: '+err.message}finally{pollBusy=false}}
-async function waitCollectionDone(){for(let i=0;i<600;i++){const r=await fetch('/api/collection');if(!r.ok)return;const j=await r.json();showCollection(j);if(j.state!=='running')return;await new Promise(res=>setTimeout(res,1500));}}
+async function waitCollectionDone(){for(let i=0;i<600;i++){const r=await fetch('/api/collection');if(!r.ok)return null;const j=await r.json();showCollection(j);if(j.state!=='running')return j;await new Promise(res=>setTimeout(res,1500));}return null}
 $('startCollection').addEventListener('click',async()=>{
  if(collectionSubmitting||collectionRunning)return;
  const keys=collectSelected(),start=$('colStart').value,end=$('colEnd').value;
@@ -247,7 +247,9 @@ $('startCollection').addEventListener('click',async()=>{
  $('collectionResults').textContent='';$('collectionResults').hidden=true;$('collectionState').textContent='수집 요청 전송 중';
  try{
   if(keys.length){const result=await api('/api/collect',{sources:keys,start,end,method,max_pages:maxPages,rights_acknowledged:$('mediaRights').checked});showCollection(result);await waitCollectionDone();}
-  for(const kind of approvalSelected()){const r=await api('/api/approval/collect',{kind});showCollection(r);await waitCollectionDone();}
+  const approvalKinds=approvalSelected(),approvalOutcomes=[];
+  for(const kind of approvalKinds){const r=await api('/api/approval/collect',{kind});showCollection(r);const done=await waitCollectionDone();if(done?.results)approvalOutcomes.push(...done.results);}
+  if(approvalKinds.length>1&&approvalOutcomes.length){const ok=approvalOutcomes.filter(x=>x.status==='success').length;showCollection({state:ok?'finished':'failed',processed:approvalOutcomes.length,total:approvalOutcomes.length,results:approvalOutcomes,error:ok?null:'모든 승인·허가 자료 조회 실패'});$('approvalStatus').textContent='공식 수집 '+approvalKinds.length+'개 유형 · 성공 '+ok+' · 실패 '+(approvalOutcomes.length-ok);}
  }
  catch(err){collectError('실행 오류: '+err.message)}
  finally{collectionSubmitting=false;$('startCollection').disabled=collectionRunning;$('newEdition').disabled=collectionRunning}
