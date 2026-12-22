@@ -122,7 +122,7 @@ def test_mfds_same_post_two_urls_renders_once_without_data_loss(testdb):
     set_top_order(testdb,'test',[x['id'] for x in rows])
     html=render(testdb,'test',ROOT/'templates'/'892_slots_original.html')
     soup=BeautifulSoup(html,'html.parser')
-    assert len(soup.find_all('a',string=title))==2  # one TOP + one detailed listing
+    assert len(soup.find_all('a',string=title))==1  # 섹션 간 중복 제거: TOP에만 한 번 출력
     assert len(testdb.execute('SELECT id FROM items WHERE title=?',(title,)).fetchall())==2
 
 

@@ -33,7 +33,10 @@ def test_company_independent_order_and_identity(tmp_path):
                      published_at='2026-11-18',summary='Company approved text')
         manual=register_company(con,'week',payload)
         with pytest.raises(ValueError):register_company(con,'week',{**payload,'url':payload['url']+'?utm_source=test'})
-        with pytest.raises(ValueError):register_company(con,'week',{**payload,'url':'https://example.org/news/2','published_at':'2026-11-30'})
+        # 사용자 등록이라 날짜가 수집 기간 밖이어도 등록된다(별도 회차에서 확인).
+        ensure_edition(con,'outside','2026-11-16','2026-11-22')
+        outside=register_company(con,'outside',{**payload,'url':'https://example.org/news/2','published_at':'2026-11-30'})
+        assert [x['id'] for x in company_output_rows(edition_rows(con,'outside'))]==[outside]
         update_decision(con,'week',media,{'company_selected':True})
         set_company_order(con,'week',[media,manual])
         rows=edition_rows(con,'week')
