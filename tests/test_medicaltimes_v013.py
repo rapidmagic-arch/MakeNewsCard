@@ -140,3 +140,11 @@ def test_next_url_zero_based_pagination():
     assert medicaltimes_next_url(html,current,{current})==FULL.format(n=1)
     current=FULL.format(n=1)
     assert medicaltimes_next_url(html,current,{current})==FULL.format(n=2)
+
+def test_first_page_read_timeout_is_longer():
+    # 오랜만에 접속하면 첫 응답이 느려 첫 페이지만 40초, 이후와
+    # 다른 수집원은 15초를 유지한다.
+    from meditip.collect import read_timeout_for
+    assert read_timeout_for('medicaltimes',1)==40
+    assert read_timeout_for('medicaltimes',2)==15
+    assert read_timeout_for('dailypharm',1)==15
