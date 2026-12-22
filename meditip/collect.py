@@ -14,6 +14,8 @@ from .db import save_item, log_run
 
 UA='MeditipNewsletterMVP/0.1 (public metadata; manual newsletter review)'
 DATE_RE=re.compile(r'(?<!\d)((?:20\d\d)[.\-/](?:0?[1-9]|1[0-2])[.\-/](?:0?[1-9]|[12]\d|3[01]))(?!\d)')
+MAX_RECORDS_PER_SOURCE=60
+MAX_SCAN_PAGES=50
 ARTICLE_RE=re.compile(r'(?:/brd/m_\d+/view\.do\?[^#]*seq=\d+|articleView\.html\?idxno=\d+|NewsView\.html\?ID=\d+|mode=view[^#]*nid=\d+|/user/news/\d+)',re.I)
 
 
@@ -143,7 +145,7 @@ def _page_param(query):
     return None,None
 
 
-def _medicaltimes_current_page(soup,current_url):
+def _list_current_page(soup,current_url):
     _,page_no=_page_param(urlsplit(current_url).query)
     if page_no:return page_no
     for el in soup.select('a.on,a.active,a.current,span.on,span.active,span.current,strong.on'):
@@ -152,7 +154,7 @@ def _medicaltimes_current_page(soup,current_url):
     return 1
 
 
-def _medicaltimes_form_url(soup,current_url,target):
+def _list_form_url(soup,current_url,target):
     """Build a page URL from the list page's own form fields (JS pagination)."""
     fields={}
     page_fields=set()
@@ -167,10 +169,11 @@ def _medicaltimes_form_url(soup,current_url,target):
     query=dict(parse_qsl(urlsplit(current_url).query,keep_blank_values=True))
     for name,value in fields.items():query.setdefault(name,value)
     query[page_fields.pop()]=str(target)
-    return urlunsplit(('https','www.medicaltimes.com','/Main/News/List.html',urlencode(query),''))
+    base=urlsplit(current_url)
+    return urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
 
 
-def medicaltimes_next_url(content,current_url,seen_urls):
+def list_next_url(content,current_url,seen_urls):
     """Follow the list page's own pagination; never guess parameter names.
 
     Numeric labels decide the target page, so an unrecognised parameter name
@@ -179,7 +182,7 @@ def medicaltimes_next_url(content,current_url,seen_urls):
     page's own form fields.
     """
     soup=BeautifulSoup(content,'html.parser')
-    current=_medicaltimes_current_page(soup,current_url)
+    current=_list_current_page(soup,current_url)
     candidates=[]
     for a in soup.find_all('a',href=True):
         label=' '.join(a.get_text(' ',strip=True).split())
@@ -188,7 +191,8 @@ def medicaltimes_next_url(content,current_url,seen_urls):
         else:continue
         if target is not None and target<=current:continue
         href=urljoin(current_url,a['href']);u=urlsplit(href)
-        if u.scheme=='https' and u.hostname=='www.medicaltimes.com' and u.path=='/Main/News/List.html':
+        here=urlsplit(current_url)
+        if u.scheme=='https' and u.hostname==here.hostname and u.path==here.path:
             url=href
             if target is None:
                 _,target=_page_param(u.query)
@@ -197,13 +201,17 @@ def medicaltimes_next_url(content,current_url,seen_urls):
                 numbers=re.findall(r'\d+',(a.get('onclick') or '')+' '+a['href'])
                 target=int(numbers[-1]) if numbers else None
             if target is None or target<=current:continue
-            url=_medicaltimes_form_url(soup,current_url,target)
+            url=_list_form_url(soup,current_url,target)
             if url is None:continue
         if url in seen_urls or url==current_url:continue
         candidates.append((target if target is not None else 10**9,url))
     if not candidates:return None
     candidates.sort()
     return candidates[0][1]
+
+
+def medicaltimes_next_url(content,current_url,seen_urls):
+    return list_next_url(content,current_url,seen_urls)
 
 
 def parse_medicaltimes_detail(content,url):
@@ -292,14 +300,22 @@ def mfds_list_url(base, page, start, end):
     return urlunsplit((p.scheme, p.netloc, p.path, urlencode(q), ''))
 
 
-def collect_source(con,spec,start,end,mode='board',max_pages=2,delay=1.1,session=None,edition_id=None):
-    """Collect metadata; never label a limited or unverified scan as complete."""
+def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_SOURCE,delay=1.1,session=None,edition_id=None):
+    """Collect metadata; never label a limited or unverified scan as complete.
+
+    Pages are followed until the period start is reached, keeping at most
+    max_records newest in-range records per source. Approval sources use a
+    separate official-total path and are not capped here.
+    """
+    if isinstance(max_records,bool) or not isinstance(max_records,int) or not 1<=max_records<=500:
+        raise ValueError('max_records must be 1..500')
     session=session or requests.Session()
     key=spec['key'];grp=spec['group']
     domain=urlparse(spec['url']).hostname
     records=[];pages=0;issues=[];status='partial'
-    seen=set();duplicate_rows=0;undated=0
-    audit={'mode':mode,'period':{'start':start,'end':end}}
+    seen=set();duplicate_rows=0;undated=0;truncated=False
+    audit={'mode':mode,'period':{'start':start,'end':end},'max_records':max_records}
+    cap_issue=f'최신 {max_records}건까지만 가져왔습니다. 기간 안 자료가 더 있어 기간 전체를 다 읽지 못했습니다.'
     try:
         if mode=='rss':
             if grp!='mfds' or not spec.get('rss_id'):
@@ -309,61 +325,65 @@ def collect_source(con,spec,start,end,mode='board',max_pages=2,delay=1.1,session
             for item in parse_feed(r.content,url,key,spec['html_section']):
                 if item['published_at'] is not None and not (start<=item['published_at']<=end):
                     continue
-                if item['published_at'] is None:undated+=1
                 if grp=='mfds':item['url']=mfds_canonical_link(item['url'])
                 identity=mfds_post_key(item['url']) or ('url',item['url'])
                 if identity in seen:
                     duplicate_rows+=1;continue
+                if len(records)>=max_records:
+                    truncated=True;break
                 seen.add(identity);records.append(item)
+                if item['published_at'] is None:undated+=1
+            if truncated:issues.append(cap_issue)
             issues.append('RSS discovery only; list-page coverage must be checked independently')
         else:
-            if not 1<=max_pages<=50:raise ValueError('max_pages must be 1..50')
-            page_limit=50 if key=='medicaltimes' else max_pages
-            next_url=spec['url'];seen_urls=set()
-            for page in range(1,page_limit+1):
+            next_url=spec['url'];seen_urls=set();prev_signature=None
+            for page in range(1,MAX_SCAN_PAGES+1):
                 url=(mfds_list_url(spec['url'],page,start,end) if grp=='mfds'
                      else next_url)
-                if grp=='industry' and key!='medicaltimes' and page>1:
-                    break # pagination shape remains unverified for other media
                 if url in seen_urls:break
                 seen_urls.add(url)
                 r=get(session,url,domain);pages+=1
                 rows=parse_public_list(r.content,r.url,key,grp,spec.get('html_section','industry.unclassified'))
                 if not rows:
-                    issues.append(f'확인 필요: {page}페이지에서 기사 목록을 읽지 못했습니다. 사이트 구조 확인이 필요합니다.')
+                    if page==1:
+                        issues.append(f'확인 필요: {page}페이지에서 기사 목록을 읽지 못했습니다. 사이트 구조 확인이 필요합니다.')
                     break
-                fresh=0
+                signature=tuple(x['url'] for x in rows)
+                if signature==prev_signature:
+                    break # site ignored the page parameter; further pages repeat
+                prev_signature=signature
+                fresh=0;remaining=False
                 for item in rows:
                     published=item['published_at']
                     if published is not None and not (start<=published<=end):continue
-                    if published is None:undated+=1
                     if grp=='mfds':item['url']=mfds_canonical_link(item['url'])
                     identity=mfds_post_key(item['url']) if grp=='mfds' else None
                     identity=identity or ('url',item['url'])
                     if identity in seen:
                         duplicate_rows+=1;continue
+                    if len(records)>=max_records:
+                        remaining=True;continue
                     seen.add(identity);records.append(item);fresh+=1
+                    if published is None:undated+=1
                 dated=[x['published_at'] for x in rows if x['published_at']]
-                if key=='medicaltimes':
-                    # Stop once the whole page is older than the period: normal end.
-                    if dated and max(dated)<start:
-                        break
-                    if page>=page_limit:
-                        if dated and min(dated)>=start:
-                            issues.append(f'확인 필요: 최대 {page_limit}페이지까지 읽었으나 수집 기간 시작일 이전 기사에 닿지 못했습니다. 기간을 나눠 수집해 주세요.')
-                        break
-                    nxt=medicaltimes_next_url(r.content,r.url,seen_urls)
+                if len(records)>=max_records and (remaining or (dated and min(dated)>=start)):
+                    truncated=True;issues.append(cap_issue);break
+                if dated and max(dated)<start:
+                    break # whole page older than the period: period start reached
+                if len(records)>=max_records:
+                    break # cap reached and this page already passed the period start
+                if page>=MAX_SCAN_PAGES:
+                    if dated and min(dated)>=start:
+                        issues.append(f'확인 필요: 최대 {MAX_SCAN_PAGES}페이지까지 읽었으나 수집 기간 시작일 이전 기사에 닿지 못했습니다. 기간을 나눠 수집해 주세요.')
+                    break
+                if grp=='industry':
+                    nxt=list_next_url(r.content,r.url,seen_urls)
                     if nxt is None:
                         if dated and min(dated)>=start:
                             issues.append('확인 필요: 기간 안 기사가 더 있을 수 있으나 다음 페이지 링크를 찾지 못했습니다.')
                         break
                     next_url=nxt
-                    if page<page_limit:time.sleep(delay)
-                    continue
-                if not fresh:
-                    issues.append(f'No new in-range records on page {page}; check pagination/date filtering')
-                    break
-                if page<max_pages:time.sleep(delay)
+                time.sleep(delay)
             issues.append('Page coverage unverified; cannot mark complete automatically')
             # Compare only overlapping observed RSS/board IDs. RSS may be truncated.
             if grp=='mfds' and spec.get('rss_id'):
@@ -401,10 +421,11 @@ def collect_source(con,spec,start,end,mode='board',max_pages=2,delay=1.1,session
     stats={'new':0,'unchanged':0,'changed':0}
     item_ids=[save_item(con,item,stats=stats) for item in records]
     con.commit()
-    audit.update(issues=issues,duplicate_rows=duplicate_rows,undated=undated,save_counts=stats)
+    audit.update(issues=issues,duplicate_rows=duplicate_rows,undated=undated,save_counts=stats,truncated=truncated)
     log_run(con,key,start,end,status,pages,len(records),audit,edition_id=edition_id)
     return {'source':key,'status':status,'pages':pages,'records':len(records),'item_ids':item_ids,
-            'duplicate_rows':duplicate_rows,'undated':undated,'save_counts':stats,
+            'duplicate_rows':duplicate_rows,'undated':undated,'save_counts':stats,'truncated':truncated,
+            'max_records':max_records,
             'rss_crosscheck':audit.get('rss_crosscheck'), 'issues':issues}
 
 

@@ -55,19 +55,19 @@ def test_date_pagination_dedup_and_rss_audit(tmp_path):
             'html_section':'mfds.press', 'rss_id':'ntc0021'}
     with connect(tmp_path/'news.db') as c:
         setup(c)
-        report=collect_source(c,spec,'2026-11-16','2026-11-22','board',max_pages=2,delay=0,session=session)
+        report=collect_source(c,spec,'2026-11-16','2026-11-22','board',delay=0,session=session)
         assert report['status']=='partial'
         assert report['records']==2 and report['duplicate_rows']==2
         assert report['rss_crosscheck']['rss_not_on_board_count']==1
         rows=c.execute('SELECT url, source_id FROM items ORDER BY url').fetchall()
         assert [r['source_id'] for r in rows]==['101','102']
         assert all('page=' not in r['url'] for r in rows)
-        assert report['pages']==2
+        assert report['pages']==3  # page 3 repeats page 2 and stops the scan
         for page in session.calls[:2]:
             q=parse_qs(urlparse(page).query)
             assert q['srchFr']==['2026-11-16'] and q['srchTo']==['2026-11-22']
         # Repeat scan must not insert new rows despite URL pagination differences.
-        collect_source(c,spec,'2026-11-16','2026-11-22','board',max_pages=2,delay=0,session=FakeSession())
+        collect_source(c,spec,'2026-11-16','2026-11-22','board',delay=0,session=FakeSession())
         assert c.execute('SELECT COUNT(*) FROM items').fetchone()[0] == 2
 
 
@@ -76,10 +76,10 @@ def test_rss_failure_does_not_discard_board_records(tmp_path):
             'html_section':'mfds.press', 'rss_id':'ntc0021'}
     with connect(tmp_path/'news.db') as c:
         setup(c)
-        report=collect_source(c,spec,'2026-11-16','2026-11-22',max_pages=1,session=FakeSession(rss_fail=True))
-        assert report['records']==1
+        report=collect_source(c,spec,'2026-11-16','2026-11-22',delay=0,session=FakeSession(rss_fail=True))
+        assert report['records']==2
         assert report['rss_crosscheck']['status']=='failed'
-        assert c.execute('SELECT COUNT(*) FROM items').fetchone()[0] == 1
+        assert c.execute('SELECT COUNT(*) FROM items').fetchone()[0] == 2
         assert report['status']=='partial'
 
 
@@ -88,6 +88,6 @@ def test_absent_rss_mapping_is_explicit(tmp_path):
             'html_section':'mfds.regulations'}
     with connect(tmp_path/'news.db') as c:
         setup(c)
-        report=collect_source(c,spec,'2026-11-16','2026-11-22',max_pages=1,session=FakeSession())
+        report=collect_source(c,spec,'2026-11-16','2026-11-22',delay=0,session=FakeSession())
         assert report['rss_crosscheck']['status']=='not_configured'
-        assert report['records']==1
+        assert report['records']==2

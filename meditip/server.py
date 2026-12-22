@@ -135,7 +135,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
         with lock:
             return json.loads(json.dumps(job, ensure_ascii=False))
 
-    def run_collection(keys, mode, start, end, max_pages, edition):
+    def run_collection(keys, mode, start, end, max_records, edition):
         try:
             collected_ids=[]
             with lock:
@@ -147,7 +147,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                 try:
                     # A separate SQLite connection per job; no connection is shared across threads.
                     with connect(db_path) as con:
-                        result = collect_source(con, spec, start, end, mode, max_pages, edition_id=edition)
+                        result = collect_source(con, spec, start, end, mode, max_records=max_records, edition_id=edition)
                 except Exception as exc:
                     result = {'source': key, 'status': 'failed', 'pages': 0, 'records': 0,
                               'issues': [type(exc).__name__ + ': ' + str(exc)[:200]]}
@@ -468,9 +468,9 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         raise ValueError('Unknown collection method')
                     if mode == 'rss' and any(not configured[k].get('rss_id') or configured[k]['group'] != 'mfds' for k in keys):
                         raise ValueError('RSS is not configured for all selected sources')
-                    max_pages = obj.get('max_pages', 2)
-                    if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 10:
-                        raise ValueError('max_pages must be 1..10')
+                    max_records = obj.get('max_records', 60)
+                    if isinstance(max_records, bool) or not isinstance(max_records, int) or not 1 <= max_records <= 500:
+                        raise ValueError('수집원당 최대 건수는 1~500 사이의 정수여야 합니다.')
                     if any(configured[k]['group'] == 'industry' for k in keys) and obj.get('rights_acknowledged') is not True:
                         raise ValueError('Check media website access/usage conditions before collection')
                     with lock:
@@ -486,7 +486,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                                     'total': len(keys), 'current': None, 'error': None,
                                     'edition_id': active['edition'], 'started_at': datetime.now(timezone.utc).isoformat(timespec='seconds')})
                         threading.Thread(target=run_collection,
-                                         args=(list(keys), mode, start, end, max_pages, active['edition']),
+                                         args=(list(keys), mode, start, end, max_records, active['edition']),
                                          daemon=True).start()
                     self._json(job_snapshot(), 202)
                     return
