@@ -217,7 +217,7 @@ function showCollection(j){
  // Never present results from a different edition after creating/switching weeks.
  if(db?.edition && j.edition_id && j.edition_id!==db.edition.id){collectionWasActive=false;j={state:'idle',processed:0,total:0,results:[]}}
  const isRunning=j.state==='running';collectionRunning=isRunning;syncApprovalButtons();
- if(j.approval_kind){const marker=approvalJobMarker(j);if(marker!==lastApprovalMarker){lastApprovalMarker=marker;const outs=j.results||[],out=outs[0];$('approvalStatus').textContent=approvalSummaryText&&marker===approvalSummaryMarker?approvalSummaryText:j.state==='running'?'공식 목록 조회 중':j.state==='failed'?'자동 수집 실패: '+(j.error||'조회 실패'):j.approval_kind==='all'?approvalSummary(outs,outs.length):out?'공식 조회 '+out.official_total+'건 · 등록 '+out.records+'건 · 신규 '+(out.save_counts?.new??0)+'건 · 기존 '+(out.save_counts?.unchanged??0)+'건 · 변경 '+(out.save_counts?.changed??0)+'건'+(out.cancelled_only?' · 취소/취하만 해당 '+out.cancelled_only+'건 제외':'')+(out.skipped?' · 날짜·제목 누락 '+out.skipped+'건 건너뜀':''):'';}}
+ if(j.approval_kind){const marker=approvalJobMarker(j);if(marker!==lastApprovalMarker){lastApprovalMarker=marker;const outs=j.results||[],out=outs[0];$('approvalStatus').textContent=approvalSummaryText&&marker===approvalSummaryMarker?approvalSummaryText:j.state==='running'?'공식 목록 조회 중':j.state==='failed'?'자동 수집 실패: '+(j.error||'조회 실패'):j.approval_kind==='all'?approvalSummary(outs,outs.length):out?'공식 조회 '+out.official_total+'건 · 등록 '+out.records+'건 · 신규 '+(out.save_counts?.new??0)+'건 · 기존 '+(out.save_counts?.unchanged??0)+'건 · 변경 '+(out.save_counts?.changed??0)+'건'+(out.cancelled_only?' · 취소/취하 제외 '+out.cancelled_only+'건':'')+(out.skipped?' · 날짜·제목 누락 '+out.skipped+'건 건너뜀':''):'';}}
  $('startCollection').disabled=isRunning||collectionSubmitting||db?.edition?.status==='confirmed';
  $('newEdition').disabled=isRunning||collectionSubmitting;
  updateSourceToggles();
@@ -237,7 +237,7 @@ function showCollection(j){
   if(official){stats.push('공식 조회 '+Number(x.official_total)+'건','등록 '+records+'건');}
   else stats.push('발견 '+records+'건');
   if(x.save_counts)stats.push('신규 '+Number(x.save_counts.new||0)+'건','기존 동일 '+Number(x.save_counts.unchanged||0)+'건','변경 '+Number(x.save_counts.changed||0)+'건');
-  if(x.cancelled_only)stats.push('취소/취하만 해당 '+Number(x.cancelled_only)+'건 제외');if(x.skipped)stats.push('날짜·제목 누락 '+Number(x.skipped)+'건 건너뜀');
+  if(x.cancelled_only)stats.push('취소/취하 제외 '+Number(x.cancelled_only)+'건');if(x.skipped)stats.push('날짜·제목 누락 '+Number(x.skipped)+'건 건너뜀');
   html+='<div class="collection-result-row'+(warning?' has-warning':'')+'"><div class="collection-result-heading"><strong>'+esc(sourceLabel[x.source]||x.source)+'</strong>'+(warning?'<span class="tag '+(failed?'warn':'tag-review')+'">'+(failed?'오류':records===0?'0건 · 확인 필요':'확인 필요')+'</span>':'')+'</div><div class="collection-result-stats">'+stats.map(v=>'<span>'+esc(v)+'</span>').join('')+'</div>';
   if(failed||critical.some(y=>!/까지만 가져왔습니다/.test(String(y))))sourceFailure=true;
   if(critical.length)html+='<ul class="collection-result-issues">'+critical.map(y=>'<li>'+esc(String(y).replace(/No article links parsed on page (\d+); selector needs validation/i,'$1페이지: 기사 링크 미확인 · 마지막 페이지인지 구조 변경인지 확인 필요'))+'</li>').join('')+'</ul>';

@@ -139,7 +139,7 @@ with sync_playwright() as pl:
     assert problem.locator('.collection-result-row').count()==3
     assert problem.locator('.collection-result-row').last.locator('.collection-result-heading').inner_text().count('품목허가')==1
     assert '공식 조회 23건' in problem.inner_text() and '등록 15건' in problem.inner_text()
-    assert '취소/취하만 해당 8건 제외' in problem.inner_text()
+    assert '취소/취하 제외 8건' in problem.inner_text()
     assert page.locator('.collection-log').evaluate("el=>parseFloat(getComputedStyle(el).paddingLeft)")>=14
     assert page.locator('#collectionProgress').evaluate("el=>el.getBoundingClientRect().height")==8
     page.locator('[data-view=edit]').click()
