@@ -37,10 +37,37 @@ def _display_identity(row):
         board=re.search(r'/brd/m_(\d+)/view\.do$',url.path)
         seq=parse_qs(url.query).get('seq',[None])[0]
         if board and seq:return ('mfds',board.group(1),seq)
-    title=re.sub(r'\s+',' ',row.get('title') or '').strip().casefold()
+    # 같은 원문 URL이면 수집원·날짜 표기가 달라도 같은 기사다.
+    # 검색·목록처럼 여러 항목이 공유하는 URL은 식별자로 쓰지 않는다.
+    if url.scheme in ('http','https') and url.hostname and not re.search(
+            r'(search|list|List)\.(do|html)$|/searchClinic$',url.path):
+        query='&'.join(sorted(q for q in url.query.split('&')
+                               if q and not q.lower().startswith(('utm_','fbclid=','gclid='))))
+        return ('url',url.hostname.lower(),url.path.rstrip('/'),query)
+    title=re.sub(r'\s+',' ',strip_rank_prefix(row.get('title') or '')).strip().casefold()
     if title and row.get('published_at'):
-        return ('headline',row.get('source_key'),row['published_at'],title)
+        return ('headline',row['published_at'],title)
+    if title:
+        return ('headline',title)
     return ('id',row['id'])
+
+
+def dedupe_sections(*sections):
+    """우선순위 순서의 섹션 목록에서 이미 나온 기사를 뒤 섹션에서 제거한다.
+
+    같은 기사가 주요 뉴스·회사 소식·상세 목록·승인 목록에 겹쳐 한 호에
+    두 번 나오지 않게 한다. 담당자가 양쪽에 넣은 경우와 자동 포함이
+    겹친 경우를 플래그만으로 구분할 수 없어, 앞 섹션 하나만 남긴다.
+    """
+    seen=set();result=[]
+    for items in sections:
+        kept=[]
+        for row in items:
+            key=_display_identity(row)
+            if key in seen or row['id'] in seen:continue
+            seen.add(key);seen.add(row['id']);kept.append(row)
+        result.append(kept)
+    return result
 
 
 def unique_for_display(items):
@@ -98,12 +125,19 @@ def company_cards(items):
 def list_html(items,group,final=False):
     res=[]
     for x in unique_for_display(items):
-        label=txt(x.get('published_at') or '날짜 미확인') if group=='mfds' else txt(source_name(x))
-        res.append('<span style="display:block;padding:2px 0;line-height:1.45;font-size:12px;overflow-wrap:anywhere" data-record-id="'+txt(x['id'])+'">'
-                   +label+'　'+link(x)+'</span>')
+        if group=='mfds':
+            # 날짜+제목: 제목이 길어 줄바꿈돼도 두 번째 줄이 제목 시작 위치에 맞는다.
+            label=txt(x.get('published_at') or '날짜 미확인')
+            res.append('<table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse" data-record-id="'+txt(x['id'])+'"><tr>'
+                       '<td valign="top" style="padding:2px 8px 2px 0;line-height:1.45;font-size:12px;white-space:nowrap">'+label+'</td>'
+                       '<td valign="top" style="padding:2px 0;line-height:1.45;font-size:12px;overflow-wrap:anywhere">'+link(x)+'</td></tr></table>')
+        else:
+            label=txt(source_name(x))
+            res.append('<span style="display:block;padding:2px 0;line-height:1.45;font-size:12px;overflow-wrap:anywhere" data-record-id="'+txt(x['id'])+'">'
+                       +label+'　'+link(x)+'</span>')
     return ''.join(res)
 
-def group_html(rows,group,final=False):
+def group_html(rows,group,final=False,exclude=()):
     parts=[]
     mfds_items=list(mfds_unique_sectioned(rows)) if group=='mfds' else []
     keys=[x for x in GROUPS if x.startswith(group+'.') and x!='industry.unclassified']
@@ -112,16 +146,18 @@ def group_html(rows,group,final=False):
     for key in keys:
         items=([x for x,section in mfds_items if section==key] if group=='mfds'
                else [x for x in rows if x['include_detail'] and effective(x,'section')==key])
+        items=dedupe_sections(exclude,items)[1]
         if not items: continue
         parts.append('<span style="display:block;margin:15px 0 7px;color:#2980b9;font-size:16px;font-weight:bold">'+txt(GROUPS[key])+'</span>')
         parts.append(list_html(items,group,final))
     return ''.join(parts)
 
-def approval_table(items,kind,final=False):
+def approval_table(items,kind,final=False,exclude=()):
     """승인·허가 섹션은 상세 표가 아니라 제목 링크 리스트로 출력한다."""
     import json
+    items=dedupe_sections(exclude,list(items))[1]
     if not items:return ''
-    parts=['<ul style="margin:6px 0;padding-left:18px;font:12px/1.7 Malgun Gothic,Arial,sans-serif">']
+    parts=['<table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:6px 0;font:12px/1.7 Malgun Gothic,Arial,sans-serif">']
     for r in items:
         meta=json.loads(r.get('original_metadata') or '{}')
         raw=meta.get('approval_row') or meta.get('csv_row') or {}
@@ -132,8 +168,10 @@ def approval_table(items,kind,final=False):
         label=txt(title)
         if url:
             label='<a style="color:#1c3854;text-decoration:underline" href="'+escape(url,quote=True)+'">'+label+'</a>'
-        parts.append('<li>'+(txt(date)+'　' if date else '')+label+'</li>')
-    parts.append('</ul>')
+        # 날짜+제목: 줄바꿈된 두 번째 줄이 제목 시작 위치에 맞는다.
+        parts.append('<tr><td valign="top" style="padding:0 8px 0 0;white-space:nowrap">'+txt(date)+'</td>'
+                     '<td valign="top" style="overflow-wrap:anywhere">'+label+'</td></tr>')
+    parts.append('</table>')
     return ''.join(parts)
 
 
@@ -174,7 +212,9 @@ def render(con,edition_id,template_path,final=False,preview=False,template_id=No
         for row in rows:
             if row.get('summary_override') is None:
                 row['ai_summary']=None
-    tops=top_output_rows(rows, edition['top_target'])
+    tops,company=dedupe_sections(top_output_rows(rows, edition['top_target']),
+                                  company_output_rows(rows))
+    shown=tops+company
     soup=BeautifulSoup(Path(template_path).read_text(encoding='utf-8'),'html.parser')
     from .branding import get_branding, default_banner, default_footer, contact_lines
     branding=get_branding(con)
@@ -201,12 +241,20 @@ def render(con,edition_id,template_path,final=False,preview=False,template_id=No
             contact.append(line)
     first=soup.select_one('#i8voq4');second=soup.select_one('#icsna')
     if not first or not second:raise ValueError('Original 892 TOP layout markers not found')
-    first.replace_with(BeautifulSoup(top_table(tops),'html.parser'))
+    if tops:
+        first.replace_with(BeautifulSoup(top_table(tops),'html.parser'))
+    else:
+        # 주요 뉴스가 없으면 빈 카드 박스가 남지 않게 컨테이너째 제거한다.
+        container=first.find_parent(id='i4iie') or first.parent
+        (container or first).decompose()
     second.decompose()
+    mfds_html=group_html(rows,'mfds',publish_view,exclude=shown)
+    mfds_shown=[x for x,_section in mfds_unique_sectioned(rows)]
+    industry_html=group_html(rows,'industry',publish_view,exclude=shown+mfds_shown)
     replacements={
-       'company_news':company_cards(company_output_rows(rows)),
-       'mfds_all':group_html(rows,'mfds',publish_view),
-       'industry_all':group_html(rows,'industry',publish_view)}
+       'company_news':company_cards(company),
+       'mfds_all':mfds_html,
+       'industry_all':industry_html}
     for name,content in replacements.items():
         node=soup.select_one('[data-slot="'+name+'"]')
         if not node:raise ValueError('Required HTML slot missing: '+name)
@@ -221,22 +269,38 @@ def render(con,edition_id,template_path,final=False,preview=False,template_id=No
     banner=soup.find(string=lambda s:s and 'MEDITIP MVP 테스트' in s)
     if banner:
         banner.replace_with(('MEDiTIP 뉴스레터 · '+issue_label) if publish_view else ('MEDiTIP 뉴스레터 편집 초안 · '+edition['title']+' · 외부 발송 금지'))
+    approval_shown=list(shown)
     for slot, groups in (('clinical', ('clinical','treatment')), ('drug', ('drug',))):
         node=soup.select_one('[data-approval-slot="'+slot+'"]')
         if node is None:raise ValueError('Missing approval slot: '+slot)
         node.clear()
         for kind in groups:
             selected_rows=[r for r in rows if r['source_group']==kind and r['include_detail']]
-            if selected_rows:
+            table=approval_table(selected_rows,kind,publish_view,exclude=approval_shown)
+            if table:
+                approval_shown+=selected_rows
                 if kind=='treatment':
                     node.append(BeautifulSoup('<p style="color:#2980b9;font-weight:bold"><a style="color:inherit" href="'+escape(approval_search_url('treatment',edition['period_start'],edition['period_end']),quote=True)+'">치료목적 사용승인</a></p>','html.parser'))
-                node.append(BeautifulSoup(approval_table(selected_rows,kind,publish_view),'html.parser'))
+                node.append(BeautifulSoup(table,'html.parser'))
     for slot, heading in (('company-heading','이번 호 Meditip 주요 소식'),
                           ('industry-heading','한 주간 제약 산업 및 제도 업데이트 ('+edition['period_start']+' ~ '+edition['period_end']+')')):
         node=soup.select_one('[data-heading-slot="'+slot+'"]')
         if node:
             node.clear()
             node.append(BeautifulSoup('<strong style="font: bold 19px Malgun Gothic,Arial,sans-serif;color:#2980b9">'+txt(heading)+'</strong>','html.parser'))
+    # 내용이 없는 섹션은 제목·빈 박스째 결과물에서 뺀다(안내는 화면 밖 메시지).
+    if not company:
+        heading=soup.select_one('[data-heading-slot="company-heading"]')
+        if heading:heading.decompose()
+        slot=soup.select_one('[data-slot="company_news"]')
+        if slot:slot.decompose()
+    if not tops and not mfds_html and not industry_html:
+        heading=soup.select_one('[data-heading-slot="industry-heading"]')
+        if heading:heading.decompose()
+    for slot_name in ('logo','banner','footer'):
+        node=soup.select_one('[data-image-slot="'+slot_name+'"]')
+        if node is not None and not node.find('img') and not node.get_text(strip=True):
+            node.decompose()
     # Only original section headings, not the record-specific links inserted above.
     for anchor in soup.find_all('a',href=True):
         label=anchor.get_text(' ',strip=True)

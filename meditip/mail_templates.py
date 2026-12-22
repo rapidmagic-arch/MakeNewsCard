@@ -22,7 +22,7 @@ def validate_template_id(template_id):
 def render_outlook_cards(con, edition_id, final=False, preview=False):
     """Static Outlook-friendly email; same editorial decisions as classic renderer."""
     from .db import edition_rows, get_edition
-    from .render import GROUPS, effective, mfds_unique_sectioned, unique_for_display, approval_table, top_output_rows, source_name
+    from .render import GROUPS, effective, mfds_unique_sectioned, unique_for_display, approval_table, top_output_rows, source_name, dedupe_sections
     from .company import company_output_rows
     from .branding import get_branding, contact_lines
 
@@ -62,10 +62,21 @@ def render_outlook_cards(con, edition_id, final=False, preview=False):
         for row in unique_for_display(entries):
             label = row.get('published_at') if label_mode == 'date' else source_name(row)
             label = label or ('날짜 미확인' if label_mode == 'date' else '출처 미확인')
-            result.append('<tr><td style="border-bottom:1px solid #e8eff5;padding:9px 20px;'
-                          'font-family:Arial,Malgun Gothic,sans-serif;font-size:12px;line-height:19px;'
-                          'color:#425d70"><span style="color:#63788c">' + h(label) + '</span>'
-                          ' &nbsp; ' + safe_link(row) + '</td></tr>')
+            cell = ('border-bottom:1px solid #e8eff5;padding:9px 20px;'
+                    'font-family:Arial,Malgun Gothic,sans-serif;font-size:12px;line-height:19px;'
+                    'color:#425d70')
+            if label_mode == 'date':
+                # 날짜+제목: 줄바꿈된 두 번째 줄이 제목 시작 위치에 맞는다.
+                result.append('<tr><td style="' + cell + '">'
+                              '<table role="presentation" cellpadding="0" cellspacing="0" border="0" '
+                              'style="border-collapse:collapse"><tr>'
+                              '<td valign="top" style="padding:0 8px 0 0;white-space:nowrap;color:#63788c">'
+                              + h(label) + '</td>'
+                              '<td valign="top" style="overflow-wrap:anywhere">' + safe_link(row)
+                              + '</td></tr></table></td></tr>')
+            else:
+                result.append('<tr><td style="' + cell + '"><span style="color:#63788c">'
+                              + h(label) + '</span> &nbsp; ' + safe_link(row) + '</td></tr>')
         return ''.join(result)
 
     parts = [
@@ -91,7 +102,9 @@ def render_outlook_cards(con, edition_id, final=False, preview=False):
         '<p style="font-size:12px;line-height:18px;color:#d5e4ed;margin:8px 0 0">'
         + ('발행일 '+h(edition['publication_date'])+' · ' if edition.get('publication_date') else '') + '수집 기간 '+ h(edition['period_start']) + ' ~ ' + h(edition['period_end']) + '</p></td></tr>'
     ]
-    tops = top_output_rows(rows, edition['top_target'])
+    tops, company = dedupe_sections(top_output_rows(rows, edition['top_target']),
+                                    company_output_rows(rows))
+    shown = tops + company
     if tops:
         parts.append(section_title('이번 호 주요 뉴스'))
         parts.append('<tr><td style="padding:13px 14px 5px">'
@@ -110,21 +123,23 @@ def render_outlook_cards(con, edition_id, final=False, preview=False):
             parts.append('</tr>')
         parts.append('</table></td></tr>')
 
-    company = company_output_rows(rows)
     if company:
         parts.append(section_title('메디팁 소식'))
         parts.append(article_rows(company, 'source'))
 
     mfds_sectioned = list(mfds_unique_sectioned(rows))
+    shown = shown + [row for row, _section in mfds_sectioned]
     for key in ('mfds.guides','mfds.regulations','mfds.press','mfds.notices'):
-        entries = [row for row, section in mfds_sectioned if section==key]
+        entries = dedupe_sections(tops + company,
+                                  [row for row, section in mfds_sectioned if section==key])[1]
         if entries:
             parts.append(section_title('식약처 · ' + GROUPS[key]))
             parts.append(article_rows(entries, 'date'))
 
     for key in ('industry.policy','industry.market','industry.global','industry.rnd','industry.unclassified'):
-        entries = [r for r in rows if r['source_group']=='industry' and r['include_detail']
-                   and effective(r,'section')==key]
+        entries = dedupe_sections(shown, [r for r in rows if r['source_group']=='industry'
+                   and r['include_detail'] and effective(r,'section')==key])[1]
+        shown = shown + entries
         if entries:
             parts.append(section_title('제약·바이오 · ' + GROUPS[key]))
             parts.append(article_rows(entries, 'source'))
@@ -135,10 +150,11 @@ def render_outlook_cards(con, edition_id, final=False, preview=False):
         ('drug','의약품 주간 허가현황','drug'),
     ):
         selected=[r for r in rows if r['source_group']==group and r['include_detail']]
-        if selected:
+        table=approval_table(selected, kind, final or preview, exclude=shown)
+        if table:
+            shown = shown + selected
             parts.append(section_title(title,approval_search_url(kind,edition['period_start'],edition['period_end'])))
-            parts.append('<tr><td style="padding:12px 18px">'
-                         + approval_table(selected, kind, final or preview) + '</td></tr>')
+            parts.append('<tr><td style="padding:12px 18px">' + table + '</td></tr>')
 
     parts.extend([
         '<tr><td style="padding:22px 20px;margin-top:25px;border-top:1px solid #d9e4ec;'
