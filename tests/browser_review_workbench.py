@@ -193,7 +193,7 @@ with sync_playwright() as pl:
     mobile.locator('#reviewGroupList [data-group-delete="custom-1"]').click()
     assert '보험·약가' not in mobile.locator('#reviewGroupList').inner_text()
     mobile.locator('#refreshReviewGroups').click()
-    assert '재계산' in mobile.locator('#reviewGroupStatus').inner_text()
+    mobile.wait_for_function("document.querySelector('#reviewGroupStatus').textContent===''")
     assert not mobileerrs,mobileerrs
     medium=browser.new_page(viewport={'width':974,'height':880});mediumerrs=[];medium.on('pageerror',lambda e:mediumerrs.append(str(e)))
     medium.set_content(html,wait_until='load')

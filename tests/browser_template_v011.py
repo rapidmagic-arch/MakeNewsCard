@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as tmp:
         expect(page.locator('.detail-meta .original-link')).to_be_visible()
         expect(page.locator('.detail-meta .original-link')).to_have_attribute('target','_blank')
         page.locator('#recheckMetadata').click()
-        expect(page.locator('#recheckStatus')).to_contain_text('원본 메타데이터 갱신')
+        expect(page.locator('#recheckStatus')).to_contain_text('GPT 제안 재분석 필요')
         expect(page.locator('.source-title')).to_have_text('메디팁 시장 테스트 기사')
         expect(page.locator('.queue-row')).to_have_count(0)
         page.locator('#qualityFilter').select_option('all')
