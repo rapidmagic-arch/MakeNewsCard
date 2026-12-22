@@ -124,7 +124,7 @@
 <label class="checkline" style="margin:14px 0"><input id="finalAck" type="checkbox">수집 상태·원문·수록 내용·브랜드·연락처를 확인했습니다.</label>
 <div class="actions"><button id="savePublication">발행 정보 저장</button><button id="confirmIssue" class="primary">이 회차 최종 확정</button></div><p id="confirmMessage" class="status" role="status"></p></div></section>
 <section class="view-panel" id="view-settings" hidden>
-<div class="settings-tabs" role="tablist" aria-label="환경설정 항목"><button type="button" class="settings-tab" role="tab" data-settings-tab="groups" aria-selected="true">추천 그룹</button><button type="button" class="settings-tab" role="tab" data-settings-tab="branding" aria-selected="false">브랜드·연락처</button><button type="button" class="settings-tab" role="tab" data-settings-tab="files" aria-selected="false">사용자 파일</button><button type="button" class="settings-tab" role="tab" data-settings-tab="sources" aria-selected="false">수집원·API</button><button type="button" class="settings-tab" role="tab" data-settings-tab="directsend" aria-selected="false">다이렉트센드</button><button type="button" class="settings-tab" role="tab" data-settings-tab="log" aria-selected="false">실패 로그</button></div>
+<div class="settings-tabs" role="tablist" aria-label="환경설정 항목"><button type="button" class="settings-tab" role="tab" data-settings-tab="groups" aria-selected="true">추천 그룹</button><button type="button" class="settings-tab" role="tab" data-settings-tab="branding" aria-selected="false">브랜드·연락처</button><button type="button" class="settings-tab" role="tab" data-settings-tab="files" aria-selected="false">사용자 파일</button><button type="button" class="settings-tab" role="tab" data-settings-tab="sources" aria-selected="false">수집원·API</button><button type="button" class="settings-tab" role="tab" data-settings-tab="directsend" aria-selected="false">다이렉트센드</button><button type="button" class="settings-tab" role="tab" data-settings-tab="log" aria-selected="false">로그 기록</button></div>
 <section class="surface airy" aria-label="추천 그룹 설정" data-settings-panel="groups"><h3>추천 그룹 관리</h3>
 
 <div id="reviewGroupList" class="review-group-settings" aria-label="등록된 추천 그룹"></div>
@@ -147,9 +147,9 @@
 <div class="form-grid brand-fields" style="margin-top:12px"><label>테스트 수신 이메일<input id="dsTestReceiver" type="email" maxlength="254" placeholder="name@example.com"></label></div>
 <div class="actions"><button type="button" id="dsTestSend" disabled>테스트 메일 보내기</button><span class="guide">API 매뉴얼 확인 후 연동 예정입니다. 지금은 설정 저장만 가능합니다.</span></div>
 </section>
-<section class="surface airy" style="margin-top:16px" aria-label="실패 로그 캡처" data-settings-panel="log" hidden><h3>실패 로그 캡처</h3>
+<section class="surface airy" style="margin-top:16px" aria-label="로그 캡처" data-settings-panel="log" hidden><h3>로그 캡처</h3>
 <p class="guide">켜 두면 작업이 실패할 때 내부 로그를 이 브라우저에 기록합니다. 담당자에게 파일로 전달할 수 있어요. 개인정보·API 키·토큰은 기록하지 않습니다.</p>
-<label class="checkline"><input type="checkbox" id="failureLogToggle"> 실패 로그 캡처 켜기 (기본 꺼짐)</label>
+<label class="checkline"><input type="checkbox" id="failureLogToggle"> 로그 캡처 켜기 (기본 꺼짐)</label>
 <div class="actions"><button type="button" id="failureLogView">로그 보기</button><button type="button" id="failureLogDownload">로그 파일 다운로드</button><button type="button" id="failureLogClear">로그 지우기</button><span class="status" id="failureLogStatus" role="status"></span></div>
 <pre id="failureLogPreview" hidden style="white-space:pre-wrap;max-height:300px;overflow:auto;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;font-size:12px"></pre>
 </section></section>

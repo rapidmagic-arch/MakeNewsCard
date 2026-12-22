@@ -16,7 +16,7 @@ for(const zone of document.querySelectorAll('[data-drop-input]')){
  zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('is-dragover');if(input.disabled)return;const files=e.dataTransfer.files;if(files.length!==1){fileDropStatus(input,'한 개의 파일만 등록하세요.',true);return}const err=fileError(input,files[0]);if(err){fileDropStatus(input,err,true);return}const transfer=new DataTransfer();transfer.items.add(files[0]);input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}))});
 }
 for(const id of ['issueNumber','publicationDate'])$(id).addEventListener('input',()=>{publicationDirty=true});
-/* ui-friendly-flow: 실패 로그 캡처 (기본 꺼짐, 브라우저 localStorage 저장, 개인정보·키·토큰 제외) */
+/* ui-friendly-flow: 로그 캡처 (기본 꺼짐, 브라우저 localStorage 저장, 개인정보·키·토큰 제외) */
 const FAILURE_LOG_KEY='meditip.failure-log.v1';
 const failureTaskNames={'/api/collect':'수집 시작','/api/approval/collect':'승인·허가 수집','/api/approval/import':'승인·허가 CSV 등록','/api/ai/review':'GPT 분석','/api/ai/import':'GPT 분석 결과 등록','/api/confirm':'최종 확정','/api/edition/new':'회차 생성·전환','/api/settings/sources/save':'수집원 주소 저장','/api/review-groups/save':'추천 그룹 저장','/api/branding/save':'발행 환경 저장','/api/settings/directsend/save':'다이렉트센드 설정 저장'};
 function failureLogState(){try{return JSON.parse(localStorage.getItem(FAILURE_LOG_KEY)||'null')||{enabled:false,entries:[]}}catch(e){return{enabled:false,entries:[]}}}
@@ -39,7 +39,7 @@ function recordFailure(path,message,httpStatus){
 }
 function failureLogText(){
  const st=failureLogState();
- if(!st.entries?.length)return '기록된 실패 로그가 없습니다.';
+ if(!st.entries?.length)return '기록된 로그가 없습니다.';
  return st.entries.map((e,i)=>['['+(i+1)+'] '+e.occurred_at,'화면: '+e.screen+' / 작업: '+e.task,
   '회차: '+(e.edition.id||'-')+' ('+(e.edition.period||'-')+', '+(e.edition.status||'-')+')',
   '선택 상태: 사이트 '+(e.context.selected_sources.join(', ')||'-')+' / 승인·허가 '+(e.context.selected_approvals.join(', ')||'-')+' / 탭 '+(e.context.queue_tab||'-')+' / 자료 '+(e.context.item_count??'-')+'건',
@@ -61,7 +61,7 @@ document.addEventListener('click',e=>{
  if(e.target.id==='failureLogDownload'){
   const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),entries:failureLogState().entries||[]},null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download='MakeNewsCard_실패로그_'+new Date().toISOString().slice(0,10)+'.json';a.click();
+  a.download='MakeNewsCard_로그기록_'+new Date().toISOString().slice(0,10)+'.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  }
 });
