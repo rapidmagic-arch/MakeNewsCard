@@ -190,6 +190,10 @@ with tempfile.TemporaryDirectory() as tmp:
         expect(page.locator('#templateChoice option[value=classic]')).to_have_text('뉴스카드 양식 v01')
         expect(page.locator('#templateChoice option[value=outlook_cards]')).to_have_text('아웃룩 양식 v01')
         frame=page.frame_locator('#newsletterPreview')
+        sandbox=page.locator('#newsletterPreview').get_attribute('sandbox') or ''
+        assert 'allow-popups' in sandbox.split()  # 미리보기 링크가 새 창으로 열려야 한다
+        expect(frame.locator('a[href="http://meditip.co.kr/"]')).to_have_attribute('target','_blank')  # 상단 배너 링크
+        expect(frame.locator('body')).not_to_contain_text('수집 기간')
         expect(frame.locator('[data-slot="company_news"]')).to_contain_text('직접 등록 회사 소식')
         expect(frame.locator('[data-approval-slot="drug"]')).to_contain_text('Browser-Drug')
         from urllib.parse import parse_qs,urlsplit

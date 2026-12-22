@@ -43,3 +43,12 @@ def test_same_article_once_across_sections(tmp_path):
             html=render(con,'w',TEMPLATE,preview=True)
             assert html.count('중복 기사 제목')==1,template_id
             assert 'target="_blank"' in html and 'rel="noopener"' in html,template_id
+
+
+def test_approval_table_collapses_identical_display_lines():
+    # 접수번호(source_id)가 달라도 날짜+제목이 같으면 한 줄만 나온다.
+    rows=[dict(_row('1','같은 임상시험 제목','https://nedrug.mfds.go.kr/searchClinic',group='clinical',key='official_live_clinical'),source_id='1:2:3:2026-11-18'),
+          dict(_row('2','같은 임상시험 제목','https://nedrug.mfds.go.kr/searchClinic',group='clinical',key='official_live_clinical'),source_id='1:2:4:2026-11-18'),
+          dict(_row('3','같은 임상시험 제목','https://nedrug.mfds.go.kr/searchClinic',date='2026-11-19',group='clinical',key='official_live_clinical'),source_id='1:2:5:2026-11-19')]
+    html=approval_table(rows,'clinical')
+    assert html.count('같은 임상시험 제목')==2

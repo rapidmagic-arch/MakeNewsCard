@@ -180,6 +180,7 @@ def approval_table(items,kind,final=False,exclude=()):
     items=dedupe_sections(exclude,list(items))[1]
     if not items:return ''
     parts=['<table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:6px 0;font:12px/1.7 Malgun Gothic,Arial,sans-serif">']
+    shown_lines=set()
     for r in items:
         meta=json.loads(r.get('original_metadata') or '{}')
         raw=meta.get('approval_row') or meta.get('csv_row') or {}
@@ -187,6 +188,11 @@ def approval_table(items,kind,final=False,exclude=()):
         title=(raw.get('임상시험제목') or raw.get('임상시험 제목')) if kind=='clinical' else None
         title=title or raw.get('제품명') or raw.get('품목명') or r['title']
         date=r.get('published_at') or ''
+        # 접수번호가 달라도 날짜+제목이 같으면 화면에는 같은 줄이 두 번 나온다.
+        # 링크 목록에서는 한 줄만 남긴다.
+        line=(date,re.sub(r'\s+',' ',str(title)).strip().casefold())
+        if line in shown_lines:continue
+        shown_lines.add(line)
         label=txt(title)
         if url:
             label='<a style="color:#1c3854;text-decoration:underline" target="_blank" rel="noopener" href="'+escape(url,quote=True)+'">'+label+'</a>'
@@ -362,7 +368,7 @@ def render(con,edition_id,template_path,final=False,preview=False,template_id=No
     if publication:
         period=edition['period_start']+' ~ '+edition['period_end']
         label=issue_label if edition.get('issue_number') or issue_label.replace(' ','')!=period.replace(' ','') else ''
-        publication.string=' · '.join(x for x in (label, ('발행일 '+edition['publication_date']) if edition.get('publication_date') else '', '수집 기간 '+period) if x)
+        publication.string=' · '.join(x for x in (label, ('발행일 '+edition['publication_date']) if edition.get('publication_date') else '') if x)
     html=str(soup)
     if '{{' in html and '}}' in html:raise ValueError('Unresolved template slots remain')
     return html

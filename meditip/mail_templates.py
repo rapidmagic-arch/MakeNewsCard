@@ -100,8 +100,8 @@ def render_outlook_cards(con, edition_id, final=False, preview=False):
         '<tr><td style="padding:25px 20px;background-color:#193f61;color:#ffffff">',
         '<p style="font-size:12px;line-height:18px;color:#bcd4e6;margin:0 0 8px">MEDiTIP NEWSLETTER</p>',
         '<p style="font-size:23px;line-height:30px;font-weight:bold;margin:0">' + h(issue) + '</p>',
-        '<p style="font-size:12px;line-height:18px;color:#d5e4ed;margin:8px 0 0">'
-        + ('발행일 '+h(edition['publication_date'])+' · ' if edition.get('publication_date') else '') + '수집 기간 '+ h(edition['period_start']) + ' ~ ' + h(edition['period_end']) + '</p></td></tr>'
+        (('<p style="font-size:12px;line-height:18px;color:#d5e4ed;margin:8px 0 0">발행일 '
+          + h(edition['publication_date']) + '</p>') if edition.get('publication_date') else '') + '</td></tr>'
     ]
     tops, company = dedupe_sections(top_output_rows(rows, edition['top_target']),
                                     company_output_rows(rows))
