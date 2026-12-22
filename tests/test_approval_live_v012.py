@@ -101,3 +101,45 @@ def test_missing_date_or_title_row_is_skipped_not_fatal():
     rows[1].select('td')[1].clear()
     total,records,skipped=parse_approval_page(str(soup),'drug',START,END)
     assert total==23 and skipped==2 and len(records)==8
+
+
+@pytest.mark.parametrize("kind", ["clinical", "treatment", "drug"])
+def test_every_approval_kind_returns_all_pages_and_persists(kind, tmp_path):
+    """Exercise the actual transport/parser/storage logic against captured table shapes."""
+    soup=BeautifulSoup(fixture(kind), "html.parser")
+    count=len(soup.select("tbody tr"))
+    soup.find("p").string=f"총 {count+1}건"
+    first=str(soup)
+    last=BeautifulSoup(first, "html.parser")
+    rows=last.select("tbody tr")
+    for row in rows[1:]:
+        row.decompose()
+    row=last.select_one("tbody tr")
+    cell=row.select_one("td")
+    cell.clear()
+    cell.string=str(count+1)
+    if kind=="clinical":
+        anchor=row.select_one("a[href]")
+        anchor["href"]=anchor["href"].replace("clinicExamSeq=202600934", "clinicExamSeq=202699999")
+    elif kind=="drug":
+        anchor=row.select_one("a[href]")
+        anchor["href"]=anchor["href"].replace("itemSeq=202603552", "itemSeq=209999999")
+    else:
+        row.select("td")[4].string="치료목적 테스트 추가 제품"
+    session=FakeSession([first,str(last)])
+    result=fetch_approval(kind,START,END,session)
+    assert result["total"]==count+1 and result["pages"]==2
+    assert len(result["rows"])==count+1 and result["skipped"]==0
+    assert [parse_qs(urlsplit(url).query)["page"] for url in session.calls]==[["1"],["2"]]
+    with connect(tmp_path/f"{kind}.db") as con:
+        setup(con)
+        ensure_edition(con,"week",START,END)
+        edition=get_edition(con,"week")
+        saved=save_live_approval(con,kind,edition,result)
+        assert saved["records"]==count+1 and saved["official_total"]==count+1
+        prepare(con,"week")
+        assert len(edition_rows(con,"week"))==count+1
+        repeated=save_live_approval(con,kind,edition,result)
+        assert repeated["save_counts"]["unchanged"]==count+1
+        assert repeated["save_counts"]["new"]==0
+        assert con.execute("SELECT count(*) FROM items").fetchone()[0]==count+1

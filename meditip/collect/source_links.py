@@ -5,10 +5,23 @@ from datetime import date
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 ROOT='https://nedrug.mfds.go.kr'
-SEARCH={
-    'clinical':('/searchClinic','approvalDtStart','approvalDtEnd',{'searchYn':'true','searchType':'ST3'}),
-    'treatment':('/pbp/CCBBQ01/getList','approvalDtStart','approvalDtEnd',{}),
-    'drug':('/pbp/CCBAE01/getItemPermitIntro','sPermitDateStart','sPermitDateEnd',{'sDateGb':'date'}),
+# Defaults observed in the official public search-form URLs. Page and date
+# ranges are dynamic. Do not copy a captured totalPages or inactive week selector.
+SEARCH = {
+    "clinical": ("/searchClinic", "approvalDtStart", "approvalDtEnd", {
+        "searchYn": "true", "searchType": "ST3", "approvalStart": "", "approvalEnd": "",
+        "searchKeyword": "", "clinicStepCode": "", "examFinish": "", "domestic": "",
+        "gender": "", "age": "", "localList": "000", "localList2": "",
+    }),
+    "treatment": ("/pbp/CCBBQ01/getList", "approvalDtStart", "approvalDtEnd", {
+        "limit": "10", "sort": "", "sortOrder": "", "searchYn": "true",
+        "clinicFlagName": "", "applyEntpName": "", "targetDisease": "",
+        "prductName": "", "genName": "", "btnSearch": "",
+    }),
+    "drug": ("/pbp/CCBAE01/getItemPermitIntro", "sPermitDateStart", "sPermitDateEnd", {
+        "limit": "", "sort": "", "sortOrder": "true", "searchYn": "true",
+        "garaInputBox": "", "sDateGb": "date", "sItemName": "", "sEntpName": "", "btnSearch": "",
+    }),
 }
 LANDING={'clinical':'/searchClinic','treatment':'/pbp/CCBBQ01','drug':'/pbp/CCBAE01'}
 

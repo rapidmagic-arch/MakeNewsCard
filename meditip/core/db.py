@@ -73,6 +73,7 @@ def setup(con):
     );
     CREATE UNIQUE INDEX IF NOT EXISTS idx_item_event ON items(source_key,url,source_id);
     CREATE INDEX IF NOT EXISTS idx_items_date ON items(published_at);
+    CREATE INDEX IF NOT EXISTS idx_items_source_identity ON items(source_key,source_id,source_group);
     CREATE TABLE IF NOT EXISTS item_versions (
       item_id TEXT NOT NULL REFERENCES items(id), content_sha TEXT NOT NULL,
       snapshot TEXT NOT NULL, captured_at TEXT NOT NULL,
@@ -177,15 +178,33 @@ def setup(con):
     con.commit()
 
 
+def _item_identity(con, item, url):
+    key = item["source_key"]
+    group = item.get("source_group")
+    source_id = item.get("source_id")
+    if source_id and group in ("industry", "mfds"):
+        # Publisher article IDs are stable within a source, while list offsets
+        # and other navigation parameters in the detail URL may change.
+        # Reuse legacy IDs so existing review decisions and frozen editions survive.
+        existing = con.execute(
+            "SELECT id FROM items WHERE source_key=? AND source_group=? AND "
+            "(source_id=? OR (url=? AND coalesce(source_id,'')='')) "
+            "ORDER BY CASE WHEN url=? THEN 0 ELSE 1 END,first_seen,id LIMIT 1",
+            (key, group, str(source_id), url, url),
+        ).fetchone()
+        if existing:
+            return existing["id"]
+        if item.get("id"):
+            return item["id"]
+        return hashlib.sha256(f"{key}\0article\0{source_id}".encode()).hexdigest()[:24]
+    event = source_id or "" if group in ("clinical", "treatment", "drug") else ""
+    return item.get("id") or record_id(key, url, event)
+
+
 def save_item(con, item, *, stats=None):
     url = canonical_url(item["url"])
     key = item["source_key"]
-    event = (
-        item.get("source_id", "")
-        if item.get("source_group") in ("clinical", "treatment", "drug")
-        else ""
-    )
-    iid = item.get("id") or record_id(key, url, event)
+    iid = _item_identity(con, item, url)
     now = utcnow()
     snap = {
         "source_key": key,

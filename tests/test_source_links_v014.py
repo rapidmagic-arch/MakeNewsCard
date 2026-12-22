@@ -75,3 +75,22 @@ def test_both_templates_and_snapshot(tmp_path):
         frozen=confirmed_html(con,'week')
         assert all(original[r['id']]==r['url'] for r in edition_rows(con,'week'))
         assert links<={a['href'] for a in BeautifulSoup(frozen,'html.parser').select('a[href]')}
+
+
+def test_public_screen_query_defaults_preserve_dynamic_dates_and_page():
+    start,end='2026-12-14','2026-12-20'
+    clinical=parse_qs(urlsplit(approval_search_url('clinical',start,end,page=3)).query,keep_blank_values=True)
+    assert clinical['page']==['3'] and clinical['localList']==['000']
+    assert clinical['approvalDtStart']==[start] and clinical['approvalDtEnd']==[end]
+    assert clinical['searchYn']==['true'] and clinical['searchType']==['ST3']
+    assert all(clinical[key]==[''] for key in ('approvalStart','approvalEnd','searchKeyword','clinicStepCode','examFinish','domestic','gender','age','localList2'))
+    treatment=parse_qs(urlsplit(approval_search_url('treatment',start,end,page=3)).query,keep_blank_values=True)
+    assert treatment['page']==['3'] and treatment['limit']==['10'] and treatment['searchYn']==['true']
+    assert treatment['approvalDtStart']==[start] and treatment['approvalDtEnd']==[end]
+    assert all(treatment[key]==[''] for key in ('sort','sortOrder','clinicFlagName','applyEntpName','targetDisease','prductName','genName','btnSearch'))
+    assert 'totalPages' not in treatment
+    drug=parse_qs(urlsplit(approval_search_url('drug',start,end,page=3)).query,keep_blank_values=True)
+    assert drug['page']==['3'] and drug['searchYn']==['true'] and drug['sortOrder']==['true']
+    assert drug['sDateGb']==['date'] and drug['sPermitDateStart']==[start] and drug['sPermitDateEnd']==[end]
+    assert all(drug[key]==[''] for key in ('limit','sort','garaInputBox','sItemName','sEntpName','btnSearch'))
+    assert not ({'sYear','sMonth','sWeek'} & drug.keys())

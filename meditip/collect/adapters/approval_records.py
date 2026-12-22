@@ -10,7 +10,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from meditip.collect.http_client import get
-from meditip.collect.source_links import approval_search_url
+from meditip.collect.source_links import SEARCH, approval_search_url
 from meditip.collect.strategies.date_parsing import norm_date
 from meditip.core.db import log_run, save_item
 from meditip.core.messages import MessageError
@@ -18,11 +18,11 @@ from meditip.core.messages import MessageError
 DOMAIN='nedrug.mfds.go.kr'
 ROOT='https://'+DOMAIN
 SPECS={
-    'clinical':('/searchClinic', ('approvalDtStart','approvalDtEnd'), {'searchYn':'true','searchType':'ST3'},
+    'clinical':(
                 ('순번','진행현황','의뢰자','제품명','임상시험 제목','임상시험 단계','개발지역','실시기관','승인일'), '임상시험 제목','승인일','clinical.approval'),
-    'treatment':('/pbp/CCBBQ01/getList', ('approvalDtStart','approvalDtEnd'), {},
+    'treatment':(
                  ('순번','구분','신청인','승인일자','제품명','성분명','대상질환명'),'제품명','승인일자','clinical.treatment'),
-    'drug':('/pbp/CCBAE01/getItemPermitIntro', ('sPermitDateStart','sPermitDateEnd'), {'sDateGb':'date'},
+    'drug':(
             ('순번','제품명','업체명','허가일자','취소/취하일자','전문/일반'),'제품명','허가일자','drug.approvals'),
 }
 LABELS={'clinical':'임상시험 승인','treatment':'치료목적 사용승인','drug':'의약품 허가'}
@@ -36,7 +36,9 @@ def clean(node):
     return ' '.join(node.get_text(' ',strip=True).split())
 
 def parse_approval_page(content,kind,start,end):
-    path,dates,params,headers,title_field,date_field,section=SPECS[kind]
+    headers,title_field,date_field,section=SPECS[kind]
+    _,first,last,_=SEARCH[kind]
+    dates=(first,last)
     soup=BeautifulSoup(content,'html.parser')
     form=soup.select_one('#searchForm')
     if form is None:raise MessageError('APPROVAL_FORM_MISSING')
@@ -136,7 +138,7 @@ def save_live_approval(con,kind,edition,result):
         occurrence[identity]+=1
         if kind!='treatment' and occurrence[identity]>1:raise MessageError('APPROVAL_ID_DUPLICATED')
         event=identity+(':'+str(occurrence[identity]) if kind=='treatment' else '')
-        path=SPECS[kind][0]
+        path=SEARCH[kind][0]
         save_item(con,dict(source_key='official_live_'+kind,source_group=kind,section=row['section'],
              source_id=event,url=ROOT+path,title=row['title'],published_at=row['approved'],
              verification='official_public_list',relevance='relevant',mandatory=True,
