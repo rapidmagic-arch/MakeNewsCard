@@ -72,7 +72,7 @@ with sync_playwright() as pl:
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(html,wait_until='load')
     page.locator('[data-view=edit]').click()
-    page.locator('[data-queue=all]').click()
+    page.locator('[data-queue=institutional]').click()
     page.wait_for_selector('.queue-row',timeout=6000)
     page.locator('[data-view=collect]').click()
     page.wait_for_selector('#sourceList input',timeout=6000)

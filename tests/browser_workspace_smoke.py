@@ -43,7 +43,8 @@ with sync_playwright() as pl:
  p.screenshot(path=str(root/'output'/'workspace_dashboard.png'),full_page=True)
  p.locator('[data-view="edit"]').click();p.wait_for_selector('.queue-row:visible')
  assert p.locator('.queue-row:visible').count()==12
- p.locator('#industrySection').select_option('industry.market')
+ assert p.locator('#industrySection,#actualSection').count()==0
+ p.locator('[data-industry-tab="industry.market"]').click()
  assert p.locator('.queue-row:visible').count()==12
  p.screenshot(path=str(root/'output'/'workspace_edit.png'),full_page=True)
  p.locator('[data-view="settings"]').click();assert '추천 그룹' in p.locator('#view-settings').inner_text()

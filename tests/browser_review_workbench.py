@@ -2,7 +2,7 @@
 from pathlib import Path
 from meditip.ui_assets import read_editor
 from playwright.sync_api import sync_playwright
-import json
+import json,re
 
 ROOT=Path(__file__).resolve().parents[1]
 html=read_editor(ROOT/'editor.html',inline_script=True).replace('<link rel="stylesheet" href="/assets/editor.css">','<style>'+(ROOT/'assets/editor.css').read_text()+'</style>')
@@ -82,6 +82,30 @@ with sync_playwright() as pl:
     page.locator('[data-view="edit"]').click();page.wait_for_selector('.queue-row')
     assert '추천 후보' in page.locator('[data-queue="recommended"]').inner_text()
     assert page.locator('.queue-row').count()==12
+    # 검토 탭 카운트 검증: 앞 네 탭은 중복 없이 전체를 나누고, 수록 목록은 선정 결과다.
+    def tab_count(key):
+        return int(re.search(r'(\d+)\s*$',page.locator(f'[data-queue="{key}"]').inner_text()).group(1))
+    assert page.locator('[data-queue]').count()==5
+    assert page.locator('[data-queue="other"],[data-queue="top"],[data-queue="all"]').count()==0
+    assert (tab_count('recommended'),tab_count('review'),tab_count('institutional'),tab_count('company'))==(86,85,37,0)
+    assert tab_count('recommended')+tab_count('review')+tab_count('institutional')+tab_count('company')==208
+    assert tab_count('included')==37
+    # 분야 탭: 분야별 합 = 전체 언론기사 수, 분야 선택은 이 탭으로만 한다.
+    field_counts=[int(re.search(r'(\d+)\s*$',t).group(1)) for t in page.locator('[data-industry-tab]').all_inner_texts()]
+    assert field_counts[0]==171 and sum(field_counts[1:])==field_counts[0],field_counts
+    assert page.locator('#industrySection,#actualSection,#reviewFoldGuide').count()==0
+    page.locator('[data-industry-tab="industry.market"]').click()
+    assert page.locator('.queue-row').count()==12
+    page.locator('[data-industry-tab="all"]').click()
+    assert page.locator('.queue-row').count()==12
+    # 추천 그룹 필터는 접힌 고급 필터 안에 남아 동작한다.
+    page.wait_for_function("document.querySelectorAll('#reviewGroup option').length>1")
+    assert page.locator('#reviewGroup').is_hidden()
+    page.locator('.queue-advanced-filters summary').click()
+    page.locator('#reviewGroup').select_option('policy')
+    assert page.locator('#queueTotal').inner_text()=='현재 조건 0건'
+    page.locator('#reviewGroup').select_option('all')
+    assert page.locator('.queue-row').count()==12
     assert page.locator('#askQuestion').count()==0
     assert page.locator('#sendQuestion').count()==0
     assert page.locator('#editionScope').is_hidden()
@@ -109,6 +133,34 @@ with sync_playwright() as pl:
     assert page.locator('#detailSummary').input_value()=='GPT 제안 요약(승인 전)'
     page.locator('#saveDetailText').click()
     assert page.evaluate("window.__calls.at(-1).path")=='/api/decision'
+    # 상세 편집 시안 구성: 제목·날짜/출처/원문 보기(새 창)·요약·발행 분야·수록/TOP/제외·저장/취소
+    assert page.locator('#detailTitle').count()==1 and page.locator('#detailSummary').count()==1
+    assert page.locator('#detailSection').count()==1
+    assert page.locator('#detailInclude,#detailTop,#detailExclude').count()==3
+    assert page.locator('#saveDetailText,#cancelDetailEdit').count()==2
+    meta_link=page.locator('.detail-meta .original-link')
+    assert '원문 보기' in meta_link.inner_text() and meta_link.get_attribute('target')=='_blank'
+    assert '2026-11-05' in page.locator('.detail-meta').inner_text()
+    saved_title=page.locator('#detailTitle').input_value()
+    page.locator('#detailTitle').fill('취소할 제목')
+    page.locator('#cancelDetailEdit').click()
+    assert page.locator('#detailTitle').input_value()==saved_title
+    # 상태 지정에 따라 카운트가 따라 바뀌는지 검증: 저장해야 반영되고, TOP은 수록 목록 배지로, 회사 소식은 탭 이동으로.
+    page.locator('#detailTop').check()
+    assert page.locator('.queue-row .tag-top').count()==0  # 저장 전에는 반영되지 않는다
+    page.locator('#saveDetailText').click()
+    page.wait_for_function("document.querySelectorAll('.queue-row .tag-top').length===1")
+    assert tab_count('included')==38
+    page.locator('#detailCompany').check()
+    page.locator('#saveDetailText').click()
+    page.wait_for_function("document.querySelector('[data-queue=company]').textContent.includes('4 회사 소식 1')")
+    assert (tab_count('recommended'),tab_count('review'),tab_count('institutional'),tab_count('company'))==(85,85,37,1)
+    assert tab_count('recommended')+tab_count('review')+tab_count('institutional')+tab_count('company')==208
+    assert tab_count('included')==38
+    page.locator('[data-queue="company"]').click()
+    assert page.locator('.queue-row').count()==1
+    page.locator('[data-queue="included"]').click()
+    assert page.locator('.queue-row .tag-top').count()==1  # TOP 배지 수 = TOP 선정 수
     assert not errs,errs
     mobile=browser.new_page(viewport={'width':390,'height':844});mobileerrs=[];mobile.on('pageerror',lambda e:mobileerrs.append(str(e)))
     mobile.on('dialog',lambda dialog:dialog.accept())

@@ -43,13 +43,14 @@ with sync_playwright() as p:
     err=[];page.on('pageerror',lambda e:err.append(str(e)))
     page.set_content(html,wait_until='load')
     page.locator('[data-view=edit]').click()
-    page.locator('[data-queue=all]').click()
+    page.locator('[data-queue=institutional]').click()
     page.wait_for_selector('.queue-row',timeout=10000)
     assert page.locator('.queue-row').count()==7
     page.locator('.queue-open').first.click()
     count=page.locator('#top .rankrow').count()
     page.locator('#detailTop').check()
-    page.wait_for_timeout(200)
+    page.locator('#saveDetailText').click()
+    page.wait_for_function("document.querySelectorAll('#top .rankrow').length>0")
     assert page.locator('#top .rankrow').count()==count+1
     assert page.locator('.queue-row.active .tag-top').inner_text()=='TOP 1 · 출력'
     page.locator('[data-view=preview]').click()
