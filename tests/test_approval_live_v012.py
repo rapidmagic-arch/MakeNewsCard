@@ -12,7 +12,7 @@ from meditip.branding import get_branding,public_branding,save_branding,default_
 
 ROOT=Path(__file__).resolve().parents[1]
 START,END='2026-11-16','2026-11-22'
-TEMPLATE=ROOT/'templates/892_slots_original.html'
+TEMPLATE=ROOT/'meditip/preview/templates/892_slots_original.html'
 def fixture(kind):
     return (ROOT/'fixtures'/f'approval_{kind}_20261116_page1.html').read_text(encoding='utf8')
 

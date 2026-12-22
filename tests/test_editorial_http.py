@@ -24,7 +24,7 @@ def test_http_ai_export_import_bulk(tmp_path):
         c.commit()
     with socket.socket() as s:
         s.bind(('127.0.0.1',0)); port=s.getsockname()[1]
-    threading.Thread(target=serve,args=(db,ROOT/'templates'/'892_slots_original.html',ROOT/'editor.html','week',port),daemon=True).start()
+    threading.Thread(target=serve,args=(db,ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html',ROOT/'meditip'/'ui'/'editor.html','week',port),daemon=True).start()
 
     def req(method,path,payload=None,token=None):
         c=http.client.HTTPConnection('127.0.0.1',port,timeout=3)

@@ -59,7 +59,7 @@ def test_imported_ai_priority_not_applied_until_user_action(edb):
     assert candidate['ai_recommended']==1
     changed=bulk_industry(edb,'week','apply_recommended',[row['id']])
     assert changed['updated']==1
-    output=render(edb,'week',ROOT/'templates'/'892_slots_original.html')
+    output=render(edb,'week',ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html')
     assert row['title'] in output
     assert 'GPT가 추천한 기사' not in output  # suggestions are stored as editorial metadata, not copied blindly
 

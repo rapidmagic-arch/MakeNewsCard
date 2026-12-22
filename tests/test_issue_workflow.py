@@ -13,7 +13,7 @@ from meditip.workflow import week_label, confirm, confirmed_html, confirm_detail
 from meditip.ai_review import review_payload, analyze, ask
 
 ROOT=Path(__file__).resolve().parents[1]
-TEMPLATE=ROOT/'templates'/'892_slots_original.html'
+TEMPLATE=ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html'
 
 @pytest.fixture
 def issue_db(tmp_path):

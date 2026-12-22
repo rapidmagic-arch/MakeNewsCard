@@ -5,9 +5,9 @@ import json
 from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
-html=read_editor(ROOT/'editor.html',inline_script=True).replace(
+html=read_editor(ROOT/'meditip'/'ui'/'editor.html',inline_script=True).replace(
     '<link rel="stylesheet" href="/assets/editor.css">',
-    '<style>'+(ROOT/'assets/editor.css').read_text(encoding='utf8')+'</style>')
+    '<style>'+(ROOT/'meditip/ui/assets/editor.css').read_text(encoding='utf8')+'</style>')
 edition={'id':'demo','title':'편집 중','period_start':'2026-11-02','period_end':'2026-11-08',
          'status':'draft','top_target':4,'issue_number':None,'confirmed_at':None}
 items=[]

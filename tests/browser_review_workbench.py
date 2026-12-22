@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 import json,re
 
 ROOT=Path(__file__).resolve().parents[1]
-html=read_editor(ROOT/'editor.html',inline_script=True).replace('<link rel="stylesheet" href="/assets/editor.css">','<style>'+(ROOT/'assets/editor.css').read_text()+'</style>')
+html=read_editor(ROOT/'meditip'/'ui'/'editor.html',inline_script=True).replace('<link rel="stylesheet" href="/assets/editor.css">','<style>'+(ROOT/'meditip/ui/assets/editor.css').read_text()+'</style>')
 base={'id':'demo','title':'모의 주간 편집','period_start':'2026-11-02','period_end':'2026-11-08','top_target':4,'status':'draft','issue_number':None,'confirmed_at':None}
 items=[]
 for i in range(208):

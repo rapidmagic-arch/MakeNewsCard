@@ -15,8 +15,8 @@ with tempfile.TemporaryDirectory() as d:
         prepare(con,'smoke')
         data={'edition':get_edition(con,'smoke'),'items':edition_rows(con,'smoke'),
               'week_label':'2026-W47','runs':[],'run_total':0,'undated_count':0,'out_of_period_count':0}
-html=read_editor(ROOT/'editor.html',inline_script=True).replace('<link rel="stylesheet" href="/assets/editor.css">',
-    '<style>'+(ROOT/'assets/editor.css').read_text()+'</style>')
+html=read_editor(ROOT/'meditip'/'ui'/'editor.html',inline_script=True).replace('<link rel="stylesheet" href="/assets/editor.css">',
+    '<style>'+(ROOT/'meditip/ui/assets/editor.css').read_text()+'</style>')
 mock='''<script>
 window.__seed=PAYLOAD;
 window.fetch=async(path,opts)=>{

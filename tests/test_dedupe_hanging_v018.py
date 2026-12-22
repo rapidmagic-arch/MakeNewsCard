@@ -5,7 +5,7 @@ from meditip.edition import prepare, set_top_order, update_decision
 from meditip.render import render, approval_table, dedupe_sections
 
 ROOT=Path(__file__).resolve().parents[1]
-TEMPLATE=ROOT/'templates'/'892_slots_original.html'
+TEMPLATE=ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html'
 
 def _row(id_,title,url,date='2026-11-18',group='industry',key='dailypharm'):
     return {'id':id_,'title':title,'url':url,'published_at':date,

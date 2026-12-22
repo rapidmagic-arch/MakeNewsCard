@@ -27,8 +27,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
 specs = list(source_specs(yaml.safe_load((ROOT/'config'/'sources.yaml').read_text())))
 sources = [{'key': s['key'], 'group': s['group'], 'rss_available': bool(s.get('rss_id'))} for s in specs]
-html = read_editor(ROOT/'editor.html',inline_script=True)
-html = html.replace('<link rel="stylesheet" href="/assets/editor.css">','<style>'+(ROOT/'assets/editor.css').read_text()+'</style>')
+html = read_editor(ROOT/'meditip'/'ui'/'editor.html',inline_script=True)
+html = html.replace('<link rel="stylesheet" href="/assets/editor.css">','<style>'+(ROOT/'meditip/ui/assets/editor.css').read_text()+'</style>')
 mock = '''<script>
 window.__seed = SEED;
 window.__sources = SOURCES;

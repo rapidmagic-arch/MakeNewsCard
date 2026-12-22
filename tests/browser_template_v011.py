@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as tmp:
         con.commit();prepare(con,'week')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    threading.Thread(target=server.serve,args=(db,ROOT/'templates/892_slots_original.html',ROOT/'editor.html','week',port),daemon=True).start()
+    threading.Thread(target=server.serve,args=(db,ROOT/'meditip/preview/templates/892_slots_original.html',ROOT/'meditip'/'ui'/'editor.html','week',port),daemon=True).start()
     base=f'http://127.0.0.1:{port}'
     for _ in range(100):
         try:

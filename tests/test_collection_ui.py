@@ -60,8 +60,8 @@ def test_ui_collect_and_new_edition_without_network(tmp_path, monkeypatch):
         s.bind(('127.0.0.1', 0))
         port = s.getsockname()[1]
     thread = threading.Thread(target=server_module.serve,
-                              args=(db, ROOT/'templates'/'892_slots_original.html',
-                                    ROOT/'editor.html', 'demo', port),
+                              args=(db, ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html',
+                                    ROOT/'meditip'/'ui'/'editor.html', 'demo', port),
                               daemon=True)
     thread.start()
 

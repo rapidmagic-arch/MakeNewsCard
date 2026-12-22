@@ -26,7 +26,7 @@ def test_live_http_workflow(tmp_path,monkeypatch):
         con.commit();prepare(con,'week')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    threading.Thread(target=server.serve,args=(path,ROOT/'templates/892_slots_original.html',ROOT/'editor.html','week',port),daemon=True).start()
+    threading.Thread(target=server.serve,args=(path,ROOT/'meditip/preview/templates/892_slots_original.html',ROOT/'meditip'/'ui'/'editor.html','week',port),daemon=True).start()
 
     def request(method,url,obj=None,token=None):
         conn=http.client.HTTPConnection('127.0.0.1',port,timeout=4)
