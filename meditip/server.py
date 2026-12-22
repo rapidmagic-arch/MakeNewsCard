@@ -282,9 +282,9 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                 if p == '/assets/editor.js':
                     self._respond(200,editor_js,'application/javascript; charset=utf-8')
                     return
-                cover_match=re.fullmatch(r'/assets/covers/cover-(0[1-9]|1[0-2])\.svg',p)
+                cover_match=re.fullmatch(r'/assets/covers/month-(0[1-9]|1[0-2])-week-(0[1-4])\.svg',p)
                 if cover_match:
-                    cover_path=root/'assets'/'covers'/('cover-'+cover_match.group(1)+'.svg')
+                    cover_path=root/'assets'/'covers'/('month-'+cover_match.group(1)+'-week-'+cover_match.group(2)+'.svg')
                     if cover_path.is_file():
                         self._respond(200,cover_path.read_bytes(),'image/svg+xml')
                         return
