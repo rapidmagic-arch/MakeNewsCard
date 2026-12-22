@@ -245,8 +245,11 @@ with tempfile.TemporaryDirectory() as tmp:
         expect(page.locator('#editionSetupStatus')).to_contain_text('회차 ID는 영문')
         page.locator('#newEditionId').fill('new-draft')
         page.locator('#newEdition').click()
-        expect(page.locator('#editionSetupStatus')).to_contain_text('회차 전환 완료')
-        assert requests.get(base+'/api/edition',timeout=3).json()['edition']['id']=='new-draft'
+        page.wait_for_function("async () => { const r=await fetch('/api/edition'); const j=await r.json(); return j.edition.id==='new-draft'; }")
+        edition=requests.get(base+'/api/edition',timeout=3).json()['edition']
+        assert edition['id']=='new-draft'
+        expect(page.locator('#activeEdition')).to_have_text(edition['period_start']+' ~ '+edition['period_end'])
+        expect(page.locator('#editionSetupStatus')).to_have_text('')
         assert not errors,errors
         browser.close()
 print('v0.11 localhost browser: company, TOP, CSV, branding, publication and frozen HTML PASS')

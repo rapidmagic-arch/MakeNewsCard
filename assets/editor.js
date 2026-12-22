@@ -139,13 +139,23 @@ function checkIssueNumberDuplicate(){
  hint.textContent=dup?('이미 '+(dup.status==='confirmed'?'확정된':'다른')+' 회차에 사용 중인 회차 번호입니다. 다른 번호로 바꿔 주세요.'):'';
 }
 $('issueNumber').addEventListener('input',checkIssueNumberDuplicate);
+function editionDisplayTitle(ed){
+ if(!ed)return '';
+ const period=(ed.period_start&&ed.period_end)?ed.period_start+' ~ '+ed.period_end:'';
+ const title=String(ed.title||'').trim();
+ const issue=String(ed.issue_number||'').trim();
+ // 제목이 기간 자동 생성값이면 제목 없는 것으로 보고 호수, 그다음 기간 한 번만 표시한다.
+ if(title&&title.replace(/\s*~\s*/g,' ~ ')!==period)return title;
+ if(issue)return issue;
+ return period;
+}
 function setEditionFields(){
  if(!publicationDirty){$('publicationDate').value=db.edition.publication_date||'';$('issueNumber').value=db.edition.issue_number||'';
   // 기존 호수가 없는 초안 회차에만 자동 제안값을 채운다(회차당 한 번, 수정·삭제 가능).
   if(!db.edition.issue_number&&db.edition.status!=='confirmed'&&issueSuggestionFor!==db.edition.id){issueSuggestionFor=db.edition.id;$('issueNumber').value=suggestIssueNumber(db.edition.period_start);}}
  checkIssueNumberDuplicate();
  for(const [kind,id] of [['clinical','approvalClinicalLink'],['treatment','approvalTreatmentLink'],['drug','approvalDrugLink']]){const url=db.approval_links?.[kind];if(url)$(id).href=url;}
- $('activeEdition').textContent='현재 회차: '+db.edition.title+' ('+db.edition.period_start+' ~ '+db.edition.period_end+')';
+ $('activeEdition').textContent=editionDisplayTitle(db.edition);
  updateDashboard();
  // Preserve dates entered by the operator except on first load or edition switch.
  if(!$('colStart').value)$('colStart').value=db.edition.period_start;
@@ -261,7 +271,7 @@ $('newEdition').addEventListener('click',async()=>{
  status.textContent='';if(!start||!end||end<start){status.textContent='시작일과 종료일을 올바르게 지정하세요.';return}if(id&&!/^[0-9A-Za-z_-]{4,72}$/.test(id)){status.textContent='회차 ID는 영문·숫자·-·_ 4~72자만 가능합니다. 회차 제목에는 한글을 사용할 수 있습니다.';return}
  try{const r=await api('/api/edition/new',{start:$('colStart').value,end:$('colEnd').value,target:4,edition_id:$('newEditionId').value.trim()||undefined,title:$('newEditionTitle').value.trim()||undefined});
  detailDirty=false;detailItemId=null;selectedIds.clear();pageIndex=0;cardIndex=0;publicationDirty=false;lastApprovalMarker='';approvalSummaryText='';approvalSummaryMarker='';clearDrop('approvalFile');clearDrop('aiJsonFile');$('approvalStatus').textContent='';
- $('colStart').value='';$('colEnd').value='';collectionError='';await load();await pollCollection();$('editionSetupStatus').textContent='회차 전환 완료: '+r.edition_id}
+ $('colStart').value='';$('colEnd').value='';collectionError='';await load();await pollCollection();$('editionSetupStatus').textContent=''}
  catch(err){$('editionSetupStatus').textContent='회차 오류: '+err.message}
 });
 function sourceDisplay(x){if(x.source_group==='company'){try{return JSON.parse(x.original_metadata||'{}').publisher||sourceLabel[x.source_key]||x.source_key}catch(e){}}return sourceLabel[x.source_key]||x.source_key}
