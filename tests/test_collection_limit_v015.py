@@ -102,6 +102,22 @@ def test_list_next_url_load_more_button():
     assert nxt2.endswith('page=3')
 
 
+def test_list_next_url_load_more_data_page():
+    # kpanews 더보기 버튼: data-page가 다음 페이지 번호다(실제 마크업 확인).
+    html = ('<ul><li><a href="/news/articleView.html?idxno=1">기사 제목입니다</a></li></ul>'
+            '<button type="button" class="button expanded nd-white list-btn-more" '
+            'data-page="5">더보기</button>')
+    base = 'https://www.kpanews.co.kr/news/articleList.html?view_type=sm'
+    # 현재 페이지+1이 아니라 data-page 값(5)을 그대로 요청한다.
+    assert list_next_url(html, base, {base}).endswith('page=5')
+    # data-page가 없거나 쓸 수 없으면 기존 page 증가 방식으로 대체한다.
+    page4 = base + '&page=4'
+    for button in ('<button type="button" class="list-btn-more">더보기</button>',
+                   '<button type="button" class="list-btn-more" data-page="">더보기</button>',
+                   '<button type="button" class="list-btn-more" data-page="4">더보기</button>'):
+        assert list_next_url(button, page4, {page4}).endswith('page=5')
+
+
 def test_list_next_url_offset_param():
     # yakup: num_start offset pagination with numeric labels.
     html = ''.join(

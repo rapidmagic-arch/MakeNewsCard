@@ -45,7 +45,7 @@ SOURCE_PROFILES={
 PAGINATION_LABELS={
  'server_period_page':'서버 기간 조건 + page',
  'page_param':'page 파라미터',
- 'load_more_page':'더보기 → page 증가',
+ 'load_more_page':'더보기 data-page',
  'offset_num_start':'num_start 오프셋',
  'official_total_page':'공식 총건수 기준 page',
 }
@@ -256,22 +256,29 @@ def list_next_url(content,current_url,seen_urls):
     if candidates:
         candidates.sort()
         return candidates[0][1]
-    # "더보기" (load-more) lists such as kpanews have no numeric pagination;
-    # the button appends the next page of the same list, which the server
-    # also serves directly with an incremented page parameter (the same
-    # articleList platform medisobizanews paginates with ?page=N).
+    # "더보기" (load-more) lists such as kpanews have no numeric pagination.
+    # The button's data-page attribute is the next page number (confirmed
+    # from the kpanews button markup: class "list-btn-more", data-page="5"),
+    # and the server serves that page directly with ?page=N (the same
+    # articleList platform medisobizanews paginates with ?page=N). Without
+    # a usable data-page, fall back to incrementing the current page.
     for el in soup.find_all(['a','button']):
         label=' '.join(el.get_text(' ',strip=True).split())
         if label not in ('더보기','더 보기'):continue
-        href=el.get('href') or ''
-        if href and not href.startswith(('javascript:','#')):
-            url=urljoin(current_url,href)
-            if url not in seen_urls and url!=current_url:return url
-        url=_list_form_url(soup,current_url,current+1)
+        data_page=(el.get('data-page') or '').strip()
+        target=int(data_page) if data_page.isdecimal() else None
+        if target is not None and target<=current:target=None
+        if target is None:
+            href=el.get('href') or ''
+            if href and not href.startswith(('javascript:','#')):
+                url=urljoin(current_url,href)
+                if url not in seen_urls and url!=current_url:return url
+            target=current+1
+        url=_list_form_url(soup,current_url,target)
         if url is None:
             name,current_no=_page_param(urlsplit(current_url).query)
             query=dict(parse_qsl(urlsplit(current_url).query,keep_blank_values=True))
-            query[name or 'page']=str((current_no or current)+1)
+            query[name or 'page']=str(target)
             base=urlsplit(current_url)
             url=urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
         return url if url not in seen_urls and url!=current_url else None

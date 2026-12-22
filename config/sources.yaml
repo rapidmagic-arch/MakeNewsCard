@@ -13,7 +13,7 @@ settings:
   selected_top_news_independent_from_mandatory_inclusion: true
 # 수집원 정의: url은 목록 시작 주소, pagination은 페이지 이동 방식
 # (server_period_page=서버 기간 조건+page, page_param=page 파라미터,
-#  load_more_page=더보기→page 증가, offset_num_start=num_start 오프셋,
+#  load_more_page=더보기 data-page, offset_num_start=num_start 오프셋,
 #  official_total_page=공식 총건수 기준 page), parse는 목록 파싱 방식이다.
 sources:
   mfds:
