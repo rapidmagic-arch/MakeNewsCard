@@ -413,8 +413,8 @@ function renderCompany(){
  $('savePublication').disabled=locked;$('publicationDate').disabled=locked;
 }
 $('companyList').addEventListener('click',async e=>{const open=e.target.closest('[data-company-open]');if(open){openCandidate(open.dataset.companyOpen);$('detailPanel').scrollIntoView({block:'nearest'});return}const btn=e.target.closest('[data-company-move]');if(!btn)return;const ids=companyRows().map(x=>x.id),i=ids.indexOf(btn.dataset.id),j=i+Number(btn.dataset.companyMove);if(i<0||j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];try{await api('/api/company/order',{ids});showRankQueue('company');await load()}catch(err){$('companyStatus').textContent=err.message}});
-$('saveCompany').addEventListener('click',async()=>{try{const result=await api('/api/company/register',{title:$('companyTitle').value,publisher:$('companyPublisher').value,url:$('companyUrl').value,published_at:$('companyDate').value,summary:$('companySummary').value});for(const id of ['companyTitle','companyPublisher','companyUrl','companyDate','companySummary'])$(id).value='';await load();$('companyStatus').textContent='등록 완료';}catch(err){$('companyStatus').textContent=err.message}});
-$('importApproval').addEventListener('click',async()=>{const file=$('approvalFile').files[0];if(!file||fileError($('approvalFile'),file)){$('approvalStatus').textContent='2.5MB 이하 CSV를 선택하세요.';return}try{const result=await api('/api/approval/import',{kind:$('approvalKind').value,filename:file.name,content:await fileBase64(file)});await load();clearDrop('approvalFile');$('approvalStatus').textContent='등록 '+result.imported+'건 · 제외 '+result.skipped.length+'건'+(result.skipped.length?' · '+result.skipped.slice(0,5).map(x=>x.line+'행: '+x.reason).join(' / '):'')+(result.managed_file?' · 원본 보관 완료':'');}catch(err){$('approvalStatus').textContent=err.message}});
+$('saveCompany').addEventListener('click',async()=>{try{const result=await api('/api/company/register',{title:$('companyTitle').value,publisher:$('companyPublisher').value,url:$('companyUrl').value,published_at:$('companyDate').value,summary:$('companySummary').value});for(const id of ['companyTitle','companyPublisher','companyUrl','companyDate','companySummary'])$(id).value='';await load();$('companyStatus').textContent='';}catch(err){$('companyStatus').textContent=err.message}});
+$('importApproval').addEventListener('click',async()=>{const file=$('approvalFile').files[0];if(!file||fileError($('approvalFile'),file)){$('approvalStatus').textContent='2.5MB 이하 CSV를 선택하세요.';return}try{const result=await api('/api/approval/import',{kind:$('approvalKind').value,filename:file.name,content:await fileBase64(file)});await load();clearDrop('approvalFile');$('approvalStatus').textContent=result.skipped.length?'제외 '+result.skipped.length+'건 · '+result.skipped.slice(0,5).map(x=>x.line+'행: '+x.reason).join(' / '):'';}catch(err){$('approvalStatus').textContent=err.message}});
 async function savePublication(){await api('/api/edition/publication',{issue_number:$('issueNumber').value.trim(),publication_date:$('publicationDate').value});publicationDirty=false;await load();refreshPreview()}
 $('savePublication').addEventListener('click',async()=>{try{await savePublication();$('confirmMessage').textContent=''}catch(err){$('confirmMessage').textContent=err.message}});
 function render(){
@@ -440,9 +440,6 @@ function render(){
  if(!all.some(x=>['clinical','treatment','drug'].includes(x.source_group)&&x.include_detail))emptyNotes.push('등록된 승인·허가 자료가 없습니다. 필요하면 자료 수집 화면에서 수집해 주세요.');
  $('previewEmptyState').hidden=!emptyNotes.length;
  $('previewEmptyState').innerHTML=emptyNotes.length?'<strong>확인해 주세요</strong><ul>'+emptyNotes.map(note=>'<li>'+esc(note)+'</li>').join('')+'</ul>':'';
- $('aiCounts').textContent='언론기사 '+media.length+'건 · GPT 분석 '+analysed.length+'건 · GPT 추천 '+analysed.filter(isSuggested).length+'건 · 미분석 '+(media.length-analysed.length)+'건';
- $('targetHint').textContent='후보 '+top.length+'건 · 실제 출력 '+outputIds.size+'건 · 예비 '+(top.length-outputIds.size)+'건 / 출력 상한 '+db.edition.top_target+'건';
- if(!outputKnown)$('targetHint').textContent='이전 확정본 · 실제 출력은 보존된 HTML에서 확인해.';
  const counts={recommended:all.filter(x=>reviewStatus(x)==='recommended').length,review:all.filter(x=>reviewStatus(x)==='review').length,institutional:all.filter(x=>reviewStatus(x)==='institutional').length,company:all.filter(x=>reviewStatus(x)==='company').length,included:all.filter(x=>x.include_detail).length};
  for(const button of document.querySelectorAll('[data-queue]')){
    const key=button.dataset.queue;button.setAttribute('aria-selected',String(queueKind===key));
@@ -525,7 +522,7 @@ function renderDetail(){
  const counter=()=>{const n=$('detailSummary').value.length;$('detailSummaryLength').textContent=n+'/220자'+(n>220?' (권장 초과)':'')};counter();$('detailSummary').addEventListener('input',()=>{detailDirty=true;counter()});
  $('closeDetail').addEventListener('click',()=>{if(detailDirty&&!confirm('저장하지 않은 편집 내용을 닫을까?'))return;const oldId=detailItemId;detailDirty=false;detailItemId=null;render();[...document.querySelectorAll('[data-open-id]')].find(el=>el.dataset.openId===oldId)?.focus()});
  $('detailSection').addEventListener('change',()=>{detailDirty=true});
- $('cancelDetailEdit').addEventListener('click',()=>{detailDirty=false;renderDetail();$('detailStatus').textContent='편집을 취소했습니다.'});
+ $('cancelDetailEdit').addEventListener('click',()=>{detailDirty=false;renderDetail();$('detailStatus').textContent=''});
  $('saveDetailText').addEventListener('click',async()=>{
   const changes={title_override:$('detailTitle').value,summary_override:$('detailSummary').value};
   if($('detailSection').value!==actual||x.section_override)changes.section_override=$('detailSection').value;
@@ -533,8 +530,8 @@ function renderDetail(){
   if(saved){detailDirty=false;renderDetail();refreshPreview();
    $('detailStatus').textContent=''}});
  if(confirmed)return;
- if($('recheckMetadata'))$('recheckMetadata').addEventListener('click',async()=>{const button=$('recheckMetadata');button.disabled=true;$('recheckStatus').textContent='원문 확인 중';try{const result=await api('/api/article/recheck',{item_id:x.id});await load();if(detailItemId===x.id&&$('recheckStatus'))$('recheckStatus').textContent=(result.changed?'원본 메타데이터 갱신 · 기존 발행 편집값 유지 · GPT 제안 재분석 필요':'원문 메타데이터 확인 완료')+(result.out_of_period?' · 수집 기간 밖':'')}catch(e){if(detailItemId===x.id&&$('recheckStatus'))$('recheckStatus').textContent=e.message}finally{if(detailItemId===x.id&&$('recheckMetadata'))$('recheckMetadata').disabled=false}});
- if(suggestedSummary)$('applyAiSummary').addEventListener('click',()=>{$('detailSummary').value=suggestedSummary;detailDirty=true;counter();$('detailStatus').textContent='GPT 요약을 복사했어. 확인 후 저장을 눌러야 반영돼.'});
+ if($('recheckMetadata'))$('recheckMetadata').addEventListener('click',async()=>{const button=$('recheckMetadata');button.disabled=true;$('recheckStatus').textContent='원문 확인 중';try{const result=await api('/api/article/recheck',{item_id:x.id});await load();if(detailItemId===x.id&&$('recheckStatus'))$('recheckStatus').textContent=(result.changed?'GPT 제안 재분석 필요':'')+(result.out_of_period?' · 수집 기간 밖':'')}catch(e){if(detailItemId===x.id&&$('recheckStatus'))$('recheckStatus').textContent=e.message}finally{if(detailItemId===x.id&&$('recheckMetadata'))$('recheckMetadata').disabled=false}});
+ if(suggestedSummary)$('applyAiSummary').addEventListener('click',()=>{$('detailSummary').value=suggestedSummary;detailDirty=true;counter();$('detailStatus').textContent='확인 후 저장을 눌러야 반영돼.'});
 }
 async function act(fn){try{await fn();await load();$('feedback').textContent='';return true;}catch(e){$('feedback').textContent=e.message;return false}}
 function selectedIndustryIds(){return [...selectedIds].filter(id=>db.items.some(x=>x.id===id&&x.source_group==='industry'))}
@@ -543,7 +540,7 @@ async function bulkSelected(mode,value){
  const label=mode==='apply_sections'?'추천 분야 적용':value?'본문 수록':'본문 제외';
  if(!confirm('선택한 '+ids.length+'건에 '+label+'을(를) 적용할까? 기존 개별 수정을 바꾸는 명시적인 선택이야.'))return;
  try{const out=await api('/api/industry/bulk',{mode,ids,...(mode==='set_inclusion'?{value}: {})});
-  $('industryFeedback').textContent='처리 '+out.updated+'건 · 기존 승인 보호 '+out.protected+'건 · 제안 없음 '+out.not_recommended+'건';selectedIds.clear();await load();}
+  $('industryFeedback').textContent='';selectedIds.clear();await load();}
  catch(e){$('industryFeedback').textContent=e.message}
 }
 $('bulkIncludeSelected').addEventListener('click',()=>bulkSelected('set_inclusion',true));
@@ -572,7 +569,7 @@ $('prevItems').addEventListener('click',()=>{selectedIds.clear();pageIndex=Math.
 $('nextItems').addEventListener('click',()=>{selectedIds.clear();pageIndex++;render()});
 $('importAi').addEventListener('click',async()=>{const file=$('aiJsonFile').files[0];if(!file||fileError($('aiJsonFile'),file)){$('industryFeedback').textContent='GPT 분석 결과 JSON을 먼저 선택해.';return}
  try{const result=JSON.parse(await file.text());if(!Array.isArray(result.items))throw Error('items 배열 필요');
-  const r=await api('/api/ai/import',{filename:file.name,content:await fileBase64(file)});$('industryFeedback').textContent='GPT 제안 '+r.analysed+'건 등록 · 사용자가 수록 버튼을 눌러야 적용돼'+(r.managed_file?' · 원본 보관 완료':'');await load();clearDrop('aiJsonFile');}
+  const r=await api('/api/ai/import',{filename:file.name,content:await fileBase64(file)});$('industryFeedback').textContent='사용자가 수록 버튼을 눌러야 적용돼';await load();clearDrop('aiJsonFile');}
  catch(e){$('industryFeedback').textContent='GPT JSON 오류: '+e.message}
 });
 const titles={dashboard:'대시보드',library:'뉴스레터 도서관',collect:'자료 수집',edit:'기사 검토·편집',preview:'미리보기·확정',settings:'환경설정'};
@@ -618,7 +615,7 @@ $('confirmIssue').addEventListener('click',async()=>{if(!db||db.edition.status==
  if(!$('finalAck').checked){$('confirmMessage').textContent='수집·내용·미연결 항목 검토 확인을 선택해.';return}
  if(!confirm('이 회차를 확정하면 수정할 수 없어. 현재 HTML과 원본 스냅샷을 고정할까?'))return;
  try{const result=await api('/api/confirm',{confirmed_by:$('confirmedBy').value.trim(),issue_number:$('issueNumber').value.trim(),publication_date:$('publicationDate').value,acknowledged:true});
- publicationDirty=false;$('confirmMessage').textContent='확정 완료 · SHA256 '+result.html_sha256.slice(0,12);await load();refreshPreview();}
+ publicationDirty=false;$('confirmMessage').textContent='';await load();refreshPreview();}
  catch(e){$('confirmMessage').textContent='확정 오류: '+e.message;}});
 function renderReviewGroups(){
  $('reviewGroupList').innerHTML=reviewGroups.map(g=>'<div class="review-group-row"><div><strong>'+esc(g.label)+'</strong><small>발행 분야 '+esc(sectionLabel[g.target_section]||g.target_section)+' · '+(g.recommend?'추천 후보':'추가 검토')+'</small><p>'+esc(g.keywords.join(', '))+'</p></div><div class="actions"><button data-group-edit="'+esc(g.id)+'">수정</button><button data-group-delete="'+esc(g.id)+'">삭제</button></div></div>').join('')||'';
@@ -634,7 +631,7 @@ $('reviewGroupList').addEventListener('click',async e=>{
  const id=(edit||del).dataset[edit?'groupEdit':'groupDelete'],group=reviewGroups.find(g=>g.id===id);if(!group)return;
  if(edit){editingReviewGroupId=id;$('reviewGroupFormHeading').textContent='추천 그룹 수정';$('reviewGroupName').value=group.label;$('reviewGroupTerms').value=group.keywords.join(', ');$('reviewGroupSection').value=group.target_section;$('reviewGroupRecommend').checked=group.recommend;$('reviewGroupName').focus();return}
  if(!confirm('추천 그룹 '+group.label+'을 삭제할까? 저장된 원본·사용자 선택은 유지되며, 재분류 후 새 규칙이 적용돼.'))return;
- try{const r=await api('/api/review-groups/delete',{id});reviewGroups=r.groups;renderReviewGroups();clearReviewGroupForm();$('reviewGroupStatus').textContent='그룹 삭제 완료 · 현재 회차 반영은 재분류 후';}catch(err){$('reviewGroupStatus').textContent=err.message}
+ try{const r=await api('/api/review-groups/delete',{id});reviewGroups=r.groups;renderReviewGroups();clearReviewGroupForm();$('reviewGroupStatus').textContent='현재 회차 반영은 재분류 후';}catch(err){$('reviewGroupStatus').textContent=err.message}
 });
 $('saveReviewGroup').addEventListener('click',async()=>{
  const terms=$('reviewGroupTerms').value.split(/[,\n]+/).map(x=>x.trim()).filter(Boolean);
@@ -642,18 +639,18 @@ $('saveReviewGroup').addEventListener('click',async()=>{
 });
 $('refreshReviewGroups').addEventListener('click',async()=>{
  if(!db||db.edition.status==='confirmed'){$('reviewGroupStatus').textContent='확정된 회차는 재분류할 수 없어.';return}
- try{const r=await api('/api/review-groups/recalculate',{});$('reviewGroupStatus').textContent='규칙 제안 '+r.candidates+'건 재계산 · 기존 수록/수동 편집 유지';await load();}catch(err){$('reviewGroupStatus').textContent=err.message}
+ try{const r=await api('/api/review-groups/recalculate',{});$('reviewGroupStatus').textContent='';await load();}catch(err){$('reviewGroupStatus').textContent=err.message}
 });
 const brandFields={contact_name:'brandContact',phone:'brandPhone',email:'brandEmail',address:'brandAddress',website:'brandWebsite'};
 let brandingDirty=false,defaultContact=null;
 for(const id of Object.values(brandFields))$(id).addEventListener('input',()=>{brandingDirty=true});
 function showBranding(data){if(data.default_contact||data.sample_contact)defaultContact=data.default_contact||data.sample_contact;$('restoreSampleContact').disabled=!defaultContact;if(!brandingDirty)for(const [key,id] of Object.entries(brandFields))$(id).value=data[key]||'';$('brandingImages').textContent='로고: '+(data.logo_custom?'사용자 이미지':'기본 텍스트')+' · 상단 배너: '+(data.banner_custom?'사용자 이미지':'MVP 이미지')+' · 하단 배너: '+(data.footer_custom?'사용자 이미지':'MVP 이미지')}
-$('restoreSampleContact').addEventListener('click',()=>{if(!defaultContact)return;for(const [key,id] of Object.entries(brandFields))$(id).value=defaultContact[key]||'';brandingDirty=true;$('brandingStatus').textContent='기본 연락처 불러옴 · 발행 환경 저장 시 적용'});
+$('restoreSampleContact').addEventListener('click',()=>{if(!defaultContact)return;for(const [key,id] of Object.entries(brandFields))$(id).value=defaultContact[key]||'';brandingDirty=true;$('brandingStatus').textContent='발행 환경 저장 시 적용'});
 $('saveDefaultContact').addEventListener('click',async()=>{const button=$('saveDefaultContact');button.disabled=true;try{const payload=Object.fromEntries(Object.entries(brandFields).map(([k,id])=>[k,$(id).value.trim()]));const r=await api('/api/branding/default-contact',payload);defaultContact=r.default_contact;$('brandingStatus').textContent='발행 설정은 별도 저장'}catch(e){$('brandingStatus').textContent=e.message}finally{button.disabled=false}});
 function readBrandImage(file){return new Promise((resolve,reject)=>{if(!file||file.size>1000000){reject(Error('1MB 이하 PNG/JPEG 이미지를 선택하세요.'));return}const mime=/\.png$/i.test(file.name)?'image/png':/\.jpe?g$/i.test(file.name)?'image/jpeg':file.type;if(!['image/jpeg','image/png'].includes(mime)){reject(Error('PNG/JPEG만 등록할 수 있습니다.'));return}const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('이미지 읽기 실패'));reader.readAsDataURL(new Blob([file],{type:mime}))})}
-$('saveBranding').addEventListener('click',async()=>{$('saveBranding').disabled=true;$('brandingStatus').textContent='저장 중';try{const payload=Object.fromEntries(Object.entries(brandFields).map(([k,id])=>[k,$(id).value.trim()]));for(const [key,fileId,resetId] of [['logo','brandLogo','resetLogo'],['banner','brandBanner','resetBanner'],['footer','brandFooter','resetFooter']]){if($(resetId).checked&&$(fileId).files.length)throw Error('이미지 선택과 기본 복원을 동시에 지정할 수 없습니다.');if($(resetId).checked)payload[key]='';else if($(fileId).files.length)payload[key]=await readBrandImage($(fileId).files[0])}const res=await api('/api/branding/save',payload);brandingDirty=false;showBranding(res.branding);for(const id of ['brandLogo','brandBanner','brandFooter'])clearDrop(id);for(const id of ['resetLogo','resetBanner','resetFooter'])$(id).checked=false;$('brandingStatus').textContent='새 초안 출력에 적용'}catch(err){$('brandingStatus').textContent=err.message}finally{$('saveBranding').disabled=false}});
-$('openManagedFiles').addEventListener('click',async()=>{try{await api('/api/files/open',{});$('managedFilesStatus').textContent='탐색기 실행 요청 완료 · 창이 보이지 않으면 경로를 복사해 직접 열어 주세요.'}catch(e){$('managedFilesStatus').textContent=e.message}});
-$('copyManagedPath').addEventListener('click',async()=>{const path=$('managedFilesPath').textContent;try{await navigator.clipboard.writeText(path);$('managedFilesStatus').textContent='경로 복사 완료 · 탐색기 주소창에 붙여넣으세요.'}catch(e){const range=document.createRange();range.selectNodeContents($('managedFilesPath'));window.getSelection().removeAllRanges();window.getSelection().addRange(range);$('managedFilesStatus').textContent='경로 선택 완료 · Ctrl+C로 복사하세요.'}});
+$('saveBranding').addEventListener('click',async()=>{$('saveBranding').disabled=true;$('brandingStatus').textContent='저장 중';try{const payload=Object.fromEntries(Object.entries(brandFields).map(([k,id])=>[k,$(id).value.trim()]));for(const [key,fileId,resetId] of [['logo','brandLogo','resetLogo'],['banner','brandBanner','resetBanner'],['footer','brandFooter','resetFooter']]){if($(resetId).checked&&$(fileId).files.length)throw Error('이미지 선택과 기본 복원을 동시에 지정할 수 없습니다.');if($(resetId).checked)payload[key]='';else if($(fileId).files.length)payload[key]=await readBrandImage($(fileId).files[0])}const res=await api('/api/branding/save',payload);brandingDirty=false;showBranding(res.branding);for(const id of ['brandLogo','brandBanner','brandFooter'])clearDrop(id);for(const id of ['resetLogo','resetBanner','resetFooter'])$(id).checked=false;$('brandingStatus').textContent=''}catch(err){$('brandingStatus').textContent=err.message}finally{$('saveBranding').disabled=false}});
+$('openManagedFiles').addEventListener('click',async()=>{try{await api('/api/files/open',{});$('managedFilesStatus').textContent='창이 보이지 않으면 경로를 복사해 직접 열어 주세요.'}catch(e){$('managedFilesStatus').textContent=e.message}});
+$('copyManagedPath').addEventListener('click',async()=>{const path=$('managedFilesPath').textContent;try{await navigator.clipboard.writeText(path);$('managedFilesStatus').textContent='탐색기 주소창에 붙여넣으세요.'}catch(e){const range=document.createRange();range.selectNodeContents($('managedFilesPath'));window.getSelection().removeAllRanges();window.getSelection().addRange(range);$('managedFilesStatus').textContent='Ctrl+C로 복사하세요.'}});
 async function loadSettings(){const r=await fetch('/api/settings');if(!r.ok)throw Error('설정 조회 실패');const j=await r.json();
  const paginationLabel={'server_period_page':'서버 기간 조건 + page','page_param':'page 파라미터','load_more_page':'더보기 data-page','offset_num_start':'num_start 오프셋','official_total_page':'공식 총건수 기준 page'};const parseLabel={'mfds_board_link_or_onclick':'게시판 목록 링크·onclick 행','generic_article_link':'범용 기사 링크 목록','medicaltimes_card':'메디칼타임즈 전용 카드','approval_table':'공식 조회 표'};
  $('settingSources').innerHTML=j.sources.map(s=>{const desc=[paginationLabel[s.pagination],parseLabel[s.parse]].filter(Boolean).join(' · ');const name=esc(s.group==='mfds'?'식약처':'언론')+' · '+esc(s.label||sourceLabel[s.key]||s.key);return '<div class="source-url-row"><span class="source-url-name">'+name+'</span>'+(desc?'<span class="help-wrap"><button type="button" class="help-btn" aria-label="'+name+' 수집 방식 도움말" aria-expanded="false">?</button><span class="help-tip" role="tooltip">'+esc(desc)+'</span></span>':'')+'<input type="url" data-source-url="'+esc(s.key)+'" value="'+esc(s.url)+'" aria-label="'+esc(s.key)+' 주소"><button type="button" data-source-save="'+esc(s.key)+'">저장</button><button type="button" data-source-delete="'+esc(s.key)+'">삭제</button></div>'}).join('')
@@ -675,7 +672,7 @@ $('runAi').addEventListener('click',async()=>{const ids=industryRows().map(x=>x.
  catch(e){$('aiJobStatus').textContent=e.message}});
 let lastAi='idle';async function pollAiJob(){try{const r=await fetch('/api/ai/job');if(!r.ok)return;let j=await r.json();
  if(db?.edition&&j.edition_id&&j.edition_id!==db.edition.id)j={state:'idle'};
- $('aiJobStatus').textContent=j.state==='running'?'GPT 분석 진행 중 · '+j.total+'건':j.state==='failed'?'GPT 분석 실패 · '+j.error:j.state==='finished'?'GPT 제안 '+j.processed+'건 저장':(!aiReady?'API 미연결':'분석 대기');
+ $('aiJobStatus').textContent=j.state==='running'?'GPT 분석 진행 중 · '+j.total+'건':j.state==='failed'?'GPT 분석 실패 · '+j.error:j.state==='finished'?'':(!aiReady?'API 미연결':'');
  if(lastAi!==j.state&&j.state==='finished')await load();lastAi=j.state;$('runAi').disabled=!aiReady||db?.edition?.status==='confirmed'||j.state==='running';syncApprovalButtons();}catch(e){}}
 setInterval(pollAiJob,2500);
 Promise.all([loadSources(),load(),loadSettings(),pollCollection(),pollAiJob(),loadLibrary()]).catch(e=>{$('feedback').textContent=e.message});setInterval(pollCollection,1800);
@@ -772,10 +769,10 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',async e=>{
  const del=e.target.closest('[data-source-delete]');
  if(del){if(!confirm('이 수집원을 삭제할까요? 수집 화면 목록에서도 사라집니다.'))return;del.disabled=true;
-  try{await api('/api/settings/sources/delete',{key:del.dataset.sourceDelete});await loadSettings();await loadSources();const st=$('sourceUrlStatus');if(st)st.textContent='삭제 완료 · 수집 화면에 반영됐습니다.';}
+  try{await api('/api/settings/sources/delete',{key:del.dataset.sourceDelete});await loadSettings();await loadSources();const st=$('sourceUrlStatus');if(st)st.textContent='';}
   catch(err){const st=$('sourceUrlStatus');if(st)st.textContent=err.message;del.disabled=false;}return;}
  if(e.target.id==='addSource'){if(!confirm('새로 추가한 사이트는 범용 목록 수집만 적용됩니다. 사이트 전용 로직(전용 파서, 기간 파라미터, 분류 기준)은 자동으로 만들어지지 않으며, 자바스크립트로 목록이 그려지거나 날짜 형식이 특이한 사이트는 수집이 제한될 수 있습니다. 수집이 안 되면 개발자에게 연락해 확인해 주세요.\n\n이대로 추가할까요?'))return;const b=$('addSource'),st=$('sourceUrlStatus');b.disabled=true;
-  try{await api('/api/settings/sources/add',{group:$('newSourceGroup').value,name:$('newSourceName').value.trim(),url:$('newSourceUrl').value.trim()});await loadSettings();await loadSources();const st2=$('sourceUrlStatus');if(st2)st2.textContent='추가 완료 · 수집 화면 목록에 반영됐습니다.';}
+  try{await api('/api/settings/sources/add',{group:$('newSourceGroup').value,name:$('newSourceName').value.trim(),url:$('newSourceUrl').value.trim()});await loadSettings();await loadSources();const st2=$('sourceUrlStatus');if(st2)st2.textContent='';}
   catch(err){if(st)st.textContent=err.message;}finally{b.disabled=false;}return;}
  const btn=e.target.closest('[data-source-save]');if(!btn)return;
  const key=btn.dataset.sourceSave;

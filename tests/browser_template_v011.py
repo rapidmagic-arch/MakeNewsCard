@@ -87,7 +87,7 @@ with tempfile.TemporaryDirectory() as tmp:
         page.locator('#companyDate').fill('2026-11-18')
         page.locator('#companySummary').fill('승인된 회사 소식 요약')
         page.locator('#saveCompany').click()
-        expect(page.locator('#companyStatus')).to_have_text('등록 완료')
+        expect(page.locator('#companyStatus')).to_have_text('')
         expect(page.locator('#companyList .rankrow')).to_have_count(2)
         assert page.locator('#companyList .rankrow').first.evaluate('el=>getComputedStyle(el).display')=='grid'
         assert page.locator('#companyList .rankrow>.tag').first.evaluate('el=>el.getBoundingClientRect().width')<100
@@ -179,7 +179,7 @@ with tempfile.TemporaryDirectory() as tmp:
         page.locator('#brandContact').fill('Browser Test Contact')
         page.locator('#brandEmail').fill('review@example.org')
         page.locator('#saveBranding').click()
-        expect(page.locator('#brandingStatus')).to_contain_text('새 초안 출력에 적용')
+        expect(page.locator('#brandingStatus')).to_have_text('')
         assert requests.get(base+'/api/settings',timeout=3).json()['branding']['contact_name']=='Browser Test Contact'
         page.locator('[data-view=preview]').click()
         page.locator('#issueNumber').fill('901')
@@ -246,7 +246,7 @@ with tempfile.TemporaryDirectory() as tmp:
         page.locator('[data-settings-tab=branding]').click()
         page.locator('#brandContact').fill('Changed Contact')
         page.locator('#saveBranding').click()
-        expect(page.locator('#brandingStatus')).to_contain_text('새 초안 출력에 적용')
+        expect(page.locator('#brandingStatus')).to_have_text('')
         assert requests.get(base+'/api/settings',timeout=3).json()['branding']['contact_name']=='Changed Contact'
         assert requests.get(base+'/export/html',timeout=3).content==frozen
         mobile=browser.new_page(viewport={'width':390,'height':844})
