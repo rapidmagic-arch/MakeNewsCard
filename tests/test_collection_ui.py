@@ -45,7 +45,8 @@ def test_ui_collect_and_new_edition_without_network(tmp_path, monkeypatch):
         setup(c)
         ensure_edition(c, 'demo', '2026-11-16', '2026-11-22')
 
-    def fake_collect(con, spec, start, end, mode='board', max_pages=2, edition_id=None):
+    def fake_collect(con, spec, start, end, mode='board', max_records=60, edition_id=None):
+        assert max_records == 45
         save_item(con, {'source_key': spec['key'], 'source_group': 'mfds',
                         'section': spec['html_section'], 'url': 'https://www.mfds.go.kr/brd/m_99/view.do?seq=555',
                         'title': '테스트 보도자료', 'published_at': start, 'verification': 'metadata_only'})
@@ -91,6 +92,7 @@ def test_ui_collect_and_new_edition_without_network(tmp_path, monkeypatch):
 
     token = re.search(r'name="local-token" content="([^"]+)"', html).group(1)
     assert '실제 자료 수집' in html
+    assert '수집원당 최대 건수' in html and '승인·허가 3종' in html and '최대 조회 페이지' not in html
     assert req('GET', '/api/sources')[0] == 200
     assert req('POST', '/api/collect', {'sources': ['press']})[0] == 403
     assert req('POST', '/api/collect', {'sources': ['not-configured'], 'start': '2026-11-16', 'end': '2026-11-22'}, token)[0] == 400
@@ -100,7 +102,7 @@ def test_ui_collect_and_new_edition_without_network(tmp_path, monkeypatch):
     assert req('POST', '/api/collect', {'sources': ['dailypharm'], 'start': '2026-11-16', 'end': '2026-11-22'}, token)[0] == 400
     status, edition = req('POST', '/api/edition/new', {'start': '2026-11-23', 'end': '2026-11-29'}, token)
     assert status == 200 and edition['edition_id'] == 'edition-2026-11-23-2026-11-29'
-    status, result = req('POST', '/api/collect', {'sources': ['press'], 'start': '2026-11-23', 'end': '2026-11-29', 'method': 'board', 'max_pages': 2}, token)
+    status, result = req('POST', '/api/collect', {'sources': ['press'], 'start': '2026-11-23', 'end': '2026-11-29', 'method': 'board', 'max_records': 45}, token)
     assert status == 202
     for _ in range(100):
         status, job = req('GET', '/api/collection')

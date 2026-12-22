@@ -75,7 +75,7 @@ def test_live_http_workflow(tmp_path,monkeypatch):
     status,final=request('GET','/export/html')
     assert status==200 and '[검토용]' not in final and '확인된 수록 자료 없음' not in final
     assert request('GET','/export/snapshot')[0]==200
-    assert request('POST','/api/collect',{'sources':['press'],'start':'2026-11-16','end':'2026-11-22','method':'board','max_pages':1},token)[0]==400
+    assert request('POST','/api/collect',{'sources':['press'],'start':'2026-11-16','end':'2026-11-22','method':'board','max_records':60},token)[0]==400
     # New issue can coexist with same source week and does not inherit confirmation.
     status,new=request('POST','/api/edition/new',{'start':'2026-11-16','end':'2026-11-22',
         'edition_id':'special-2026','title':'특별호'},token)

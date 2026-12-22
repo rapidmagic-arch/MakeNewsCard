@@ -195,7 +195,7 @@ function collectError(message){
  $('collectionResults').hidden=false;
  $('collectionResults').innerHTML='<p class="error" role="alert">'+esc(message)+'</p>';
 }
-function collectInputError(keys,start,end,mode,maxPages){
+function collectInputError(keys,start,end,mode,maxRecords){
  if(!keys.length&&!approvalSelected().length)return '수집할 사이트를 하나 이상 선택해.';
  if(!db?.edition)return '회차 정보를 읽지 못했어. 화면을 새로고침해.';
  if(!start||!end||start>end)return '시작일과 종료일을 올바르게 지정해.';
@@ -205,7 +205,7 @@ function collectInputError(keys,start,end,mode,maxPages){
   const unsupported=keys.filter(k=>!sourceCatalog.get(k)?.rss_available||sourceCatalog.get(k)?.group!=='mfds');
   if(unsupported.length)return 'RSS가 설정되지 않은 사이트: '+unsupported.join(', ')+'. [공개 목록] 방식으로 변경하거나 RSS 가능한 식약처 사이트만 선택해.';
  }
- if(!Number.isInteger(maxPages)||maxPages<1||maxPages>10)return '최대 조회 페이지는 1~10 사이의 정수로 지정해.';
+ if(!Number.isInteger(maxRecords)||maxRecords<1||maxRecords>500)return '수집원당 최대 건수는 1~500 사이의 정수로 지정해.';
  if(keys.some(k=>sourceCatalog.get(k)?.group==='industry')&&!$('mediaRights').checked)
   return '언론사 수집 전에 사이트 이용 조건 확인 체크박스를 선택해.';
  return '';
@@ -229,7 +229,7 @@ function showCollection(j){
  if(j.error)html+='<p class="error" role="alert">'+esc(j.error)+'</p>';
  for(const x of j.results||[]){
   const records=Number(x.records||0),official=x.official_total!=null,failed=x.status==='failed';
-  const critical=failed?(x.issues||[]):(x.issues||[]).filter(y=>/error|exception|timeout|denied|forbidden|http\s*\d{3}|no article links parsed|selector needs validation|invalid|failed|refused|connection|not found|blocked/i.test(String(y)));
+  const critical=failed?(x.issues||[]):(x.issues||[]).filter(y=>/error|exception|timeout|denied|forbidden|http\s*\d{3}|no article links parsed|selector needs validation|invalid|failed|refused|connection|not found|blocked|확인 필요|까지만 가져왔습니다/i.test(String(y)));
   const warning=failed||critical.length>0||(!official&&records===0&&x.status!=='success');
   if(!x.save_counts&&!official&&!warning)continue;
   const stats=[];
@@ -248,17 +248,19 @@ function showCollection(j){
 }
 async function pollCollection(){if(pollBusy)return;pollBusy=true;try{const r=await fetch('/api/collection');if(r.ok)showCollection(await r.json())}catch(err){$('collectionState').textContent='상태 조회 오류: '+err.message}finally{pollBusy=false}}
 async function waitCollectionDone(){for(let i=0;i<600;i++){const r=await fetch('/api/collection');if(!r.ok)return null;const j=await r.json();showCollection(j);if(j.state!=='running')return j;await new Promise(res=>setTimeout(res,1500));}return null}
+try{const savedLimit=Number(localStorage.getItem('meditip.collect-limit.v1'));if(Number.isInteger(savedLimit)&&savedLimit>=1&&savedLimit<=500)$('colLimit').value=savedLimit}catch(e){}
+$('colLimit').addEventListener('change',()=>{const v=Number($('colLimit').value);if(Number.isInteger(v)&&v>=1&&v<=500)try{localStorage.setItem('meditip.collect-limit.v1',String(v))}catch(e){}});
 $('startCollection').addEventListener('click',async()=>{
  if(collectionSubmitting||collectionRunning)return;
  const keys=collectSelected(),start=$('colStart').value,end=$('colEnd').value;
- const method=$('colMethod').value,maxPages=Number($('colPages').value);
- const invalid=collectInputError(keys,start,end,method,maxPages);
+ const method=$('colMethod').value,maxRecords=Number($('colLimit').value);
+ const invalid=collectInputError(keys,start,end,method,maxRecords);
  if(invalid){collectError(invalid);if(db?.edition&&(start!==db.edition.period_start||end!==db.edition.period_end))$('newEdition').focus();return}
  collectionError='';collectionSubmitting=true;approvalSummaryText='';approvalSummaryMarker='';
  $('startCollection').disabled=true;$('newEdition').disabled=true;
  $('collectionResults').textContent='';$('collectionResults').hidden=true;$('collectionState').textContent='수집 요청 전송 중';
  try{
-  if(keys.length){const result=await api('/api/collect',{sources:keys,start,end,method,max_pages:maxPages,rights_acknowledged:$('mediaRights').checked});showCollection(result);await waitCollectionDone();}
+  if(keys.length){const result=await api('/api/collect',{sources:keys,start,end,method,max_records:maxRecords,rights_acknowledged:$('mediaRights').checked});showCollection(result);await waitCollectionDone();}
   const approvalKinds=approvalSelected(),approvalOutcomes=[];let lastApprovalJob=null;
   for(const kind of approvalKinds){try{const r=await api('/api/approval/collect',{kind});showCollection(r);const done=await waitCollectionDone();if(done){lastApprovalJob=done;if(done.results)approvalOutcomes.push(...done.results);}}catch(err){approvalOutcomes.push({source:'official_live_'+kind,status:'failed',records:0,issues:[err.message]});}}
   if(approvalOutcomes.length){const ok=approvalOutcomes.filter(x=>x.status==='success').length;showCollection({state:ok?'finished':'failed',processed:approvalOutcomes.length,total:approvalOutcomes.length,results:approvalOutcomes,error:ok?null:'모든 승인·허가 자료 조회 실패'});approvalSummaryText=approvalSummary(approvalOutcomes,approvalKinds.length);approvalSummaryMarker=lastApprovalJob?approvalJobMarker(lastApprovalJob):lastApprovalMarker;if(lastApprovalJob)lastApprovalMarker=approvalSummaryMarker;$('approvalStatus').textContent=approvalSummaryText;}
