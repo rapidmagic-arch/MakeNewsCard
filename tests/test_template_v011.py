@@ -34,7 +34,7 @@ def test_company_independent_order_and_identity(tmp_path):
         manual=register_company(con,'week',payload)
         with pytest.raises(ValueError):register_company(con,'week',{**payload,'url':payload['url']+'?utm_source=test'})
         # 사용자 등록이라 날짜가 수집 기간 밖이어도 등록된다(별도 회차에서 확인).
-        ensure_edition(con,'outside','2026-11-16','2026-11-22')
+        ensure_edition(con,'outside','2026-11-23','2026-11-29')  # week와 겹치지 않는 기간이어야 회차 분리를 확인할 수 있다
         outside=register_company(con,'outside',{**payload,'url':'https://example.org/news/2','published_at':'2026-11-30'})
         assert [x['id'] for x in company_output_rows(edition_rows(con,'outside'))]==[outside]
         update_decision(con,'week',media,{'company_selected':True})
@@ -86,9 +86,12 @@ def test_approval_slots_company_and_banner(tmp_path):
             assert '2026.11.17' not in html
             if mode=='classic':
                 soup=BeautifulSoup(html,'html.parser')
-                assert not soup.select_one('[data-approval-slot="clinical"]').find('table')  # 표가 아니라 링크 리스트
-                assert soup.select_one('[data-approval-slot="clinical"]').find('a')
-                assert 'Treatment-A' in soup.select_one('[data-approval-slot="clinical"]').get_text()
+                # 임상시험 슬롯은 임상시험+치료목적을 함께 담는 링크 리스트다(날짜·제목 정렬용 레이아웃 표).
+                clinical_slot=soup.select_one('[data-approval-slot="clinical"]')
+                assert clinical_slot.find('a')
+                assert 'Clinical-A' in clinical_slot.get_text()
+                assert 'Treatment-A' in clinical_slot.get_text()
+                assert 'Drug-A' not in clinical_slot.get_text()
                 assert 'Drug-A' in soup.select_one('[data-approval-slot="drug"]').get_text()
                 assert 'Standalone company news' in soup.select_one('[data-slot="company_news"]').get_text()
                 assert soup.select_one('[data-image-slot="banner"] img')['src']==default_banner(TEMPLATE)
