@@ -121,3 +121,46 @@ def test_laws_board_without_article_links_falls_back_to_rss(tmp_path):
         row=c.execute('SELECT url, published_at FROM items').fetchone()
         assert row['url']=='https://www.mfds.go.kr/brd/m_203/view.do?seq=3426'
         assert row['published_at']=='2026-12-21'
+
+
+class LawsOnclickSession:
+    """Law board rows navigate via onclick; detail form is view.do?seq=."""
+    def __init__(self):
+        self.calls = []
+
+    def get(self, url, **_):
+        self.calls.append(url)
+        if 'rss/brd.do' in url:
+            return FakeResponse(url, '<rss version="2.0"><channel></channel></rss>')
+        page = parse_qs(urlparse(url).query)['page'][0]
+        if page != '1':
+            return FakeResponse(url, '<html><body></body></html>')
+        return FakeResponse(url, '''<ul>
+        <li><span class="num">718</span>
+          <a href="#none" onclick="fn_view('3426')"><span class="tit">「의약품 부작용 피해구제에 관한 규정 시행규칙」 일부개정령 공포 알림</span></a>
+          <span>담당부서 | 의약품안전평가과</span><span class="date">2026-12-15</span></li>
+        <li><span class="num">717</span>
+          <a href="javascript:void(0);" onclick="goView(3420)"><span class="tit">「의료기기법 시행규칙」 일부개정령 공포 알림</span></a>
+          <span>담당부서 | 의료기기정책과</span><span class="date">2026-12-09</span></li>
+        </ul>''')  # noqa: E501
+
+
+def test_laws_board_onclick_rows_collect_directly(tmp_path):
+    from meditip.collect import mfds_list_url
+    q = parse_qs(urlparse(mfds_list_url(
+        'https://www.mfds.go.kr/brd/m_203/list.do', 1, '2026-12-14', '2026-12-20')).query)
+    assert q['itm_seq_1'] == ['0'] and q['multi_itm_seq'] == ['0']
+    assert q['srchFr'] == ['2026-12-14'] and q['page'] == ['1']
+    spec = {'key':'laws','group':'mfds','url':'https://www.mfds.go.kr/brd/m_203/list.do',
+            'html_section':'mfds.regulations','rss_id':'data0003'}
+    session = LawsOnclickSession()
+    with connect(tmp_path/'laws2.db') as c:
+        setup(c)
+        report = collect_source(c, spec, '2026-12-14', '2026-12-20', 'board',
+                                delay=0, session=session)
+        assert report['records'] == 1  # 12-09 row is outside the period
+        assert not any('공식 RSS로 수집' in x for x in report['issues'])
+        row = c.execute('SELECT url, published_at, title FROM items').fetchone()
+        assert row['url'] == 'https://www.mfds.go.kr/brd/m_203/view.do?seq=3426'
+        assert row['published_at'] == '2026-12-15'
+        assert '담당부서' not in row['title']

@@ -242,6 +242,58 @@ def fetch_medicaltimes_detail(url):
         return parse_medicaltimes_detail(res.content,res.url)
 
 
+MFDS_SEQ_RES=(
+    re.compile(r"view\.do\?[^'\"<>]*?seq=(\d+)",re.I),
+    re.compile(r"[?&]seq=(\d+)"),
+    re.compile(r"\bseq\s*[:=]\s*['\"]?(\d+)"),
+    re.compile(r"(?:fn_?view|go_?view|view_?detail|detail_?view|fn_?detail)\w*\s*\(\s*['\"]?(\d{2,})",re.I),
+)
+
+def _mfds_click_seq(el):
+    """Seq id from a JS-navigation list item (onclick/href/data attributes)."""
+    values=[]
+    for attr in ('href','onclick','data-seq','data-id','data-value'):
+        if el.get(attr):values.append(str(el.get(attr)))
+    field=el.select_one('input[name="seq"][value]') if hasattr(el,'select_one') else None
+    if field is not None and str(field.get('value','')).isdecimal():
+        return str(field.get('value'))
+    for value in values:
+        if value.strip().isdecimal() and el.get('data-seq'):
+            return value.strip()
+        for pattern in MFDS_SEQ_RES:
+            m=pattern.search(value)
+            if m:return m.group(1)
+    return None
+
+
+def _mfds_click_rows(soup,base,source_key,section,existing):
+    """MFDS boards whose list items navigate via onclick instead of href.
+
+    The laws board (m_203) renders number/title/department/date rows whose
+    title click is JavaScript; the detail URL form is the same as other
+    boards: /brd/m_<board>/view.do?seq=<id>.
+    """
+    board=re.fullmatch(r'/brd/(m_\d+)/list\.do',urlparse(base).path)
+    if not board:return []
+    out=[]
+    for el in soup.select('a[onclick],li[onclick],tr[onclick],[data-seq]'):
+        seq=_mfds_click_seq(el)
+        if not seq:continue
+        href=f"{urlparse(base).scheme}://{urlparse(base).netloc}/brd/{board.group(1)}/view.do?seq={seq}"
+        if href in existing or any(r['url']==href for r in out):continue
+        title_el=el if el.name=='a' else (el.select_one('a,[class*="tit"],[class*="subject"],strong,h3,h4') or el)
+        title,verification,raw=_linked_title(title_el)
+        if not title:continue
+        surrounding=el.find_parent('tr') or el.find_parent('li') or el
+        date,date_method=_listed_date(surrounding)
+        out.append({'source_key':source_key,'source_group':'mfds','section':section,
+                    'source_id':seq,'url':href,'title':title,'published_at':date,
+                    'verification':verification,'relevance':'review_needed',
+                    'mandatory':False,'original_metadata':{'discovery_method':'mfds_board_onclick',
+                     'list_url':base,'raw_link_text':raw[:6000],'date_extraction':date_method}})
+    return out
+
+
 def parse_public_list(content,base,source_key,source_group,section):
     if source_key=='medicaltimes':
         return parse_medicaltimes_list(content,base,section)
@@ -264,6 +316,9 @@ def parse_public_list(content,base,source_key,source_group,section):
                    'mandatory':False,'original_metadata':{'discovery_method':'public_list','list_url':base,
                     'title_extraction':'needs_review' if verification=='needs_title_review' else 'headline_candidate',
                     'raw_link_text':raw_link_text[:6000], 'date_extraction':date_method}}
+    if source_group=='mfds':
+        for row in _mfds_click_rows(soup,base,source_key,section,set(out)):
+            out[row['url']]=row
     return list(out.values())
 
 
@@ -298,6 +353,12 @@ def mfds_list_url(base, page, start, end):
     """Send the official site's documented search parameter names, verify results client-side too."""
     p = urlsplit(base)
     q = dict(parse_qsl(p.query, keep_blank_values=True))
+    # Match the board search form's own parameter set (the laws board m_203
+    # list is served with itm_seq/company fields present); page/date override.
+    for name, value in (('srchWord',''),('srchTp',''),('itm_seq_1','0'),
+                        ('itm_seq_2','0'),('multi_itm_seq','0'),
+                        ('company_cd',''),('company_nm','')):
+        q.setdefault(name, value)
     q.update(page=str(page), srchFr=start, srchTo=end)
     return urlunsplit((p.scheme, p.netloc, p.path, urlencode(q), ''))
 
@@ -313,8 +374,8 @@ def mfds_rss_ids(spec):
 def mfds_rss_records(session,spec,domain):
     """Fetch every configured official RSS feed for an MFDS source.
 
-    Some boards (e.g. laws, m_203) do not expose article links in the list
-    HTML the way other boards do, so RSS is the readable official list.
+    Fallback/cross-check only: board list collection (href or onclick rows)
+    is primary; RSS is used when a board page cannot be read at all.
     Returns (records, feeds_read); records carry canonical board links.
     """
     records=[];feeds=0
@@ -371,8 +432,7 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
                 rows=parse_public_list(r.content,r.url,key,grp,spec.get('html_section','industry.unclassified'))
                 if not rows:
                     if page==1 and grp=='mfds' and mfds_rss_ids(spec):
-                        # 법령(m_203)처럼 목록 HTML에 기사 링크가 없는 게시판은
-                        # 공식 RSS가 읽을 수 있는 목록이다.
+                        # 게시판 직접 수집이 실패한 경우에만 공식 RSS로 대체한다.
                         try:
                             feed_records,feeds=mfds_rss_records(session,spec,domain);pages+=feeds
                         except Exception:
