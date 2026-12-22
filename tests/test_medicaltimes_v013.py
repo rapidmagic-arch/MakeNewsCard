@@ -3,9 +3,9 @@ import json
 from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
-from meditip.collect.article_list import parse_public_list
-from meditip.collect.medicaltimes import parse_medicaltimes_detail, medicaltimes_next_url
-from meditip.collect.date_parsing import norm_date
+from meditip.collect.strategies.article_list import parse_public_list
+from meditip.collect.adapters.medicaltimes import parse_medicaltimes_detail, medicaltimes_next_url
+from meditip.collect.strategies.date_parsing import norm_date
 from meditip.core.metadata_quality import title_needs_review
 from meditip.core.db import connect,setup,ensure_edition,save_item,edition_rows
 from meditip.review.editorial_review import prepare, repair_medicaltimes_metadata, group_proposal
@@ -128,7 +128,7 @@ def test_list_date_formats():
 
 def test_start_url_medicaltimes_starts_at_page_zero():
     # 메디칼타임즈는 page=0이 1페이지, page=1이 2페이지다.
-    from meditip.collect.pagination import normalize_start_url
+    from meditip.collect.strategies.pagination import normalize_start_url
     url='https://www.medicaltimes.com/Main/News/List.html?page=1&MainCate=&keyword='
     assert normalize_start_url(url,'medicaltimes')==url.replace('page=1','page=0')
     assert normalize_start_url(url.replace('page=1','page=0'),'medicaltimes')==url.replace('page=1','page=0')

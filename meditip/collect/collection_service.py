@@ -5,21 +5,28 @@ from urllib.parse import urlparse
 
 import requests
 
-from meditip.collect.article_list import resolve_article_parser
-from meditip.collect.http_client import get, read_timeout_for
-from meditip.collect.mfds_board import (
+from meditip.collect.adapters import rss_parser
+from meditip.collect.adapters.kpanews import (
+    KpanewsMore,
+    parse_kpanews_json,
+    uses_public_more,
+)
+from meditip.collect.adapters.mfds_board import (
     mfds_canonical_link,
+    mfds_page_info,
     mfds_post_key,
     mfds_rss_ids,
     mfds_rss_records,
 )
-from meditip.collect.pagination import resolve_pagination
+from meditip.collect.http_client import get, read_timeout_for
 from meditip.collect.source_profiles import (
     MAX_RECORDS_LIMIT,
     MAX_RECORDS_PER_SOURCE,
     MAX_SCAN_PAGES,
     source_profile,
 )
+from meditip.collect.strategies.article_list import resolve_article_parser
+from meditip.collect.strategies.pagination import resolve_pagination
 from meditip.core.db import log_run, save_item
 from meditip.core.messages import (
     MessageError,
@@ -36,7 +43,7 @@ def collect_source(
     end,
     mode="board",
     max_records=MAX_RECORDS_PER_SOURCE,
-    delay=0.3,
+    delay=None,
     session=None,
     edition_id=None,
 ):
@@ -72,6 +79,7 @@ def collect_source(
     undated = 0
     truncated = False
     profile = source_profile(spec)
+    delay = profile["page_delay"] if delay is None else delay
     audit = {
         "mode": mode,
         "period": {"start": start, "end": end},
@@ -80,6 +88,8 @@ def collect_source(
     }
     try:
         if mode == "rss":
+            if not rss_parser.RSS_ENABLED:
+                raise MessageError("RSS_DISABLED")
             if grp != "mfds" or not mfds_rss_ids(spec):
                 raise MessageError("RSS_MAPPING_MISSING")
             feed_records, feeds = mfds_rss_records(session, spec, domain)
@@ -109,16 +119,49 @@ def collect_source(
             next_url = pagination.initial_url
             seen_urls = set()
             prev_signature = None
+            more = None
+            older_pages = 0
+            public_more = uses_public_more(spec, profile)
             for page in range(1, MAX_SCAN_PAGES + 1):
                 url = pagination.request_url(page, next_url, start, end)
                 if url in seen_urls:
                     break
                 seen_urls.add(url)
-                r = get(session, url, domain, read_timeout=read_timeout_for(key, page))
+                headers = more.headers if more is not None and page > 1 else None
+                r = get(
+                    session,
+                    url,
+                    domain,
+                    read_timeout=read_timeout_for(key, page, profile),
+                    extra_headers=headers,
+                )
                 pages += 1
-                rows = article_parser(r.content, r.url)
+                board_page = (
+                    mfds_page_info(r.content)
+                    if grp == "mfds" and profile["pagination"] == "server_period_page"
+                    else None
+                )
+                if board_page:
+                    audit["board_pagination"] = board_page
+                if public_more and page == 1:
+                    more = KpanewsMore.from_page(r.content, r.url)
+                if public_more and page > 1:
+                    rows = parse_kpanews_json(
+                        r.content,
+                        more.base,
+                        key,
+                        spec.get("html_section", "industry.unclassified"),
+                    )
+                else:
+                    rows = article_parser(r.content, r.url)
+
                 if not rows:
-                    if page == 1 and grp == "mfds" and mfds_rss_ids(spec):
+                    if (
+                        rss_parser.RSS_ENABLED
+                        and page == 1
+                        and grp == "mfds"
+                        and mfds_rss_ids(spec)
+                    ):
                         # 게시판 직접 수집이 실패한 경우에만 공식 RSS로 대체한다.
                         try:
                             feed_records, feeds = mfds_rss_records(
@@ -156,7 +199,7 @@ def collect_source(
                     if page == 1:
                         add_issue("COLLECTION_EMPTY_FIRST_PAGE", page=page)
                     break
-                signature = tuple(x["url"] for x in rows)
+                signature = tuple((x.get("source_id") or x["url"]) for x in rows)
                 if signature == prev_signature:
                     dated = [x["published_at"] for x in rows if x["published_at"]]
                     if dated and min(dated) >= start:
@@ -172,7 +215,11 @@ def collect_source(
                     if grp == "mfds":
                         item["url"] = mfds_canonical_link(item["url"])
                     identity = mfds_post_key(item["url"]) if grp == "mfds" else None
-                    identity = identity or ("url", item["url"])
+                    identity = identity or (
+                        ("source_id", item["source_id"])
+                        if item.get("source_id")
+                        else ("url", item["url"])
+                    )
                     if identity in seen:
                         duplicate_rows += 1
                         continue
@@ -191,8 +238,19 @@ def collect_source(
                     truncated = True
                     add_issue("COLLECTION_LIMIT_REACHED", limit=max_records)
                     break
-                if dated and max(dated) < start:
-                    break  # whole page older than the period: period start reached
+                if dated and len(dated) == len(rows) and max(dated) < start:
+                    older_pages += 1
+                    # The public more-list can contain out-of-order stories; verify two older pages.
+                    if not public_more or older_pages >= 2:
+                        break
+                else:
+                    older_pages = 0
+                if (
+                    board_page
+                    and board_page["current_page"] == page
+                    and page >= board_page["last_page"]
+                ):
+                    break
                 if len(records) >= max_records:
                     break  # cap reached and this page already passed the period start
                 if page >= MAX_SCAN_PAGES:
@@ -200,7 +258,15 @@ def collect_source(
                         add_issue("COLLECTION_SCAN_LIMIT", pages=MAX_SCAN_PAGES)
                     break
                 if pagination.uses_list_navigation:
-                    nxt = pagination.next_url(r.content, r.url, seen_urls)
+                    nxt = (
+                        more.page_url(page + 1)
+                        if public_more and more
+                        else (
+                            None
+                            if public_more
+                            else pagination.next_url(r.content, r.url, seen_urls)
+                        )
+                    )
                     if nxt is None:
                         if dated and min(dated) >= start:
                             add_issue("COLLECTION_NEXT_LINK_MISSING")
@@ -209,7 +275,7 @@ def collect_source(
                 time.sleep(delay)
             add_issue("COLLECTION_COVERAGE_UNVERIFIED", "info")
             # Compare only overlapping observed RSS/board IDs. RSS may be truncated.
-            if grp == "mfds" and mfds_rss_ids(spec):
+            if rss_parser.RSS_ENABLED and grp == "mfds" and mfds_rss_ids(spec):
                 try:
                     rss_records, _feeds = mfds_rss_records(session, spec, domain)
                     rss_ids = {
@@ -244,7 +310,9 @@ def collect_source(
                     log_diagnostic(exc, context="rss_crosscheck:" + key)
                     add_issue("RSS_COMPARISON_FAILED")
             elif grp == "mfds":
-                audit["rss_crosscheck"] = {"status": "not_configured"}
+                audit["rss_crosscheck"] = {
+                    "status": "not_configured" if rss_parser.RSS_ENABLED else "disabled"
+                }
         if key == "medicaltimes" and not records and pages and status != "failed":
             if any(
                 detail["severity"] == "warning"
@@ -276,6 +344,7 @@ def collect_source(
     item_ids = [save_item(con, item, stats=stats) for item in records]
     con.commit()
     audit.update(
+        in_period_records=sum(bool(row.get("published_at")) for row in records),
         issues=issues,
         issue_details=issue_details,
         duplicate_rows=duplicate_rows,
@@ -291,6 +360,7 @@ def collect_source(
         "status": status,
         "pages": pages,
         "records": len(records),
+        "in_period_records": sum(bool(row.get("published_at")) for row in records),
         "item_ids": item_ids,
         "duplicate_rows": duplicate_rows,
         "undated": undated,

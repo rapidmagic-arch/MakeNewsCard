@@ -1,5 +1,5 @@
 from meditip.core.metadata_quality import strip_rank_prefix
-from meditip.collect.article_list import parse_public_list
+from meditip.collect.strategies.article_list import parse_public_list
 from meditip.preview.content_blocks import effective
 
 

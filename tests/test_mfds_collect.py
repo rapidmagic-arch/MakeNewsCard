@@ -2,7 +2,7 @@
 from urllib.parse import parse_qs, urlparse
 
 from meditip.collect.collection_service import collect_source
-from meditip.collect.mfds_board import mfds_canonical_link, mfds_post_key
+from meditip.collect.adapters.mfds_board import mfds_canonical_link, mfds_post_key
 from meditip.core.db import connect, setup
 
 
@@ -50,7 +50,9 @@ def test_mfds_identity_removes_search_query_only_for_known_board():
     assert mfds_post_key(other) is None and mfds_canonical_link(other) == other
 
 
-def test_date_pagination_dedup_and_rss_audit(tmp_path):
+def test_date_pagination_dedup_and_rss_audit(tmp_path,monkeypatch):
+    from meditip.collect.adapters import rss_parser
+    monkeypatch.setattr(rss_parser,"RSS_ENABLED",True)
     session = FakeSession()
     spec = {'key':'press', 'group':'mfds', 'url':'https://www.mfds.go.kr/brd/m_99/list.do',
             'html_section':'mfds.press', 'rss_id':'ntc0021'}
@@ -72,7 +74,9 @@ def test_date_pagination_dedup_and_rss_audit(tmp_path):
         assert c.execute('SELECT COUNT(*) FROM items').fetchone()[0] == 2
 
 
-def test_rss_failure_does_not_discard_board_records(tmp_path):
+def test_rss_failure_does_not_discard_board_records(tmp_path,monkeypatch):
+    from meditip.collect.adapters import rss_parser
+    monkeypatch.setattr(rss_parser,"RSS_ENABLED",True)
     spec = {'key':'press', 'group':'mfds', 'url':'https://www.mfds.go.kr/brd/m_99/list.do',
             'html_section':'mfds.press', 'rss_id':'ntc0021'}
     with connect(tmp_path/'news.db') as c:
@@ -90,7 +94,7 @@ def test_absent_rss_mapping_is_explicit(tmp_path):
     with connect(tmp_path/'news.db') as c:
         setup(c)
         report=collect_source(c,spec,'2026-11-16','2026-11-22',delay=0,session=FakeSession())
-        assert report['rss_crosscheck']['status']=='not_configured'
+        assert report['rss_crosscheck']['status']=='disabled'
         assert report['records']==2
 
 
@@ -110,7 +114,9 @@ class LawsSession:
         return FakeResponse(url, '<html><body><p>법령정보 안내</p></body></html>')
 
 
-def test_laws_board_without_article_links_falls_back_to_rss(tmp_path):
+def test_laws_board_without_article_links_falls_back_to_rss(tmp_path,monkeypatch):
+    from meditip.collect.adapters import rss_parser
+    monkeypatch.setattr(rss_parser,"RSS_ENABLED",True)
     spec = {'key':'laws','group':'mfds','url':'https://www.mfds.go.kr/brd/m_203/list.do',
             'html_section':'mfds.regulations','rss_id':'data0003'}
     with connect(tmp_path/'laws.db') as c:
@@ -147,7 +153,7 @@ class LawsOnclickSession:
 
 
 def test_laws_board_onclick_rows_collect_directly(tmp_path):
-    from meditip.collect.mfds_board import mfds_list_url
+    from meditip.collect.adapters.mfds_board import mfds_list_url
     q = parse_qs(urlparse(mfds_list_url(
         'https://www.mfds.go.kr/brd/m_203/list.do', 1, '2026-12-14', '2026-12-20')).query)
     assert q['itm_seq_1'] == ['0'] and q['multi_itm_seq'] == ['0']
@@ -169,7 +175,7 @@ def test_laws_board_onclick_rows_collect_directly(tmp_path):
 
 def test_mfds_row_date_column_wins_over_title_date_and_long_row():
     """Posting date is the row's last column; title dates must not win."""
-    from meditip.collect.article_list import parse_public_list
+    from meditip.collect.strategies.article_list import parse_public_list
     filler = '첨부파일 설명 ' * 80  # pushes the date column past 500 chars
     html = f'''<ul><li>
       <a href="/brd/m_207/view.do?seq=15223">「의약품 등의 안전에 관한 규칙」 일부개정고시(2026-12-01) 알림</a>

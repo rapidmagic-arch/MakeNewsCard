@@ -10,9 +10,10 @@ from urllib.parse import (
     urlunsplit,
 )
 
-from meditip.collect.article_fields import _linked_title
+from meditip.collect.adapters import rss_parser
+from meditip.collect.adapters.rss_parser import parse_feed
 from meditip.collect.http_client import get
-from meditip.collect.rss_parser import parse_feed
+from meditip.collect.strategies.article_fields import _linked_title
 
 MFDS_SEQ_RES = (
     re.compile(r"view\.do\?[^'\"<>]*?seq=(\d+)", re.I),
@@ -159,6 +160,8 @@ def mfds_rss_records(session, spec, domain):
     is primary; RSS is used when a board page cannot be read at all.
     Returns (records, feeds_read); records carry canonical board links.
     """
+    if not rss_parser.RSS_ENABLED:
+        return [], 0
     records = []
     feeds = 0
     for rss_id in mfds_rss_ids(spec):
@@ -169,3 +172,75 @@ def mfds_rss_records(session, spec, domain):
             item["url"] = mfds_canonical_link(item["url"])
             records.append(item)
     return records, feeds
+
+
+def mfds_law_external_rows(soup, base, source_key, section, date_extractor):
+    """Official law.go.kr links on the MFDS m_203 list identify publication events."""
+    import hashlib
+
+    if urlparse(base).path != "/brd/m_203/list.do":
+        return []
+    rows = []
+    for li in soup.select(".bbs_list01 li"):
+        anchor = li.select_one(".center_column a.title[href]")
+        if anchor is None:
+            continue
+        href = anchor["href"]
+        u = urlparse(href)
+        if (
+            u.scheme != "https"
+            or u.hostname not in ("www.law.go.kr", "law.go.kr")
+            or not u.path.startswith("/법령/")
+        ):
+            continue
+        title, verification, raw = _linked_title(anchor)
+        if not title:
+            continue
+        date, method = date_extractor(li)
+        # A law slug can represent more than one notice/revision. Derive a local event ID,
+        # rather than inventing an official sequence or fetching the external page.
+        identity = hashlib.sha256(
+            f"{source_key}|{href}|{date or ''}|{title}".encode("utf8")
+        ).hexdigest()[:24]
+        rows.append(
+            {
+                "id": identity,
+                "source_key": source_key,
+                "source_group": "mfds",
+                "section": section,
+                "source_id": "external-law-" + identity,
+                "url": href,
+                "title": title,
+                "published_at": date,
+                "verification": verification,
+                "relevance": "review_needed",
+                "mandatory": False,
+                "original_metadata": {
+                    "discovery_method": "mfds_public_law_link",
+                    "list_url": base,
+                    "date_extraction": method,
+                    "identity": "derived_notice_event",
+                },
+            }
+        )
+    return rows
+
+
+def mfds_page_info(content):
+    """Read visible official pagination, not a claim of date-filtered total."""
+    from bs4 import BeautifulSoup
+
+    box = BeautifulSoup(content, "html.parser").select_one(".bbs_data_info")
+    if box is None:
+        return None
+    match = re.search(
+        r"전체\s*([\d,]+)\s*건,?\s*현재페이지\s*(\d+)\s*/\s*(\d+)",
+        box.get_text(" ", strip=True),
+    )
+    if not match:
+        return None
+    total = int(match.group(1).replace(",", ""))
+    current, last = int(match.group(2)), int(match.group(3))
+    if current < 1 or last < 0:
+        return None
+    return {"total": total, "current_page": current, "last_page": last}

@@ -10,7 +10,7 @@ from meditip.core.db import connect,setup,ensure_edition,save_item
 from meditip.core.messages import MessageError
 from meditip.review.editorial_review import prepare
 import meditip.core.server as server
-from meditip.collect.approval_records import parse_approval_page,approval_url
+from meditip.collect.adapters.approval_records import parse_approval_page,approval_url
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -160,7 +160,7 @@ with tempfile.TemporaryDirectory() as tmp:
         page.screenshot(path=str(ROOT/'output'/'v012_approval_desktop.png'),full_page=True)
         page.locator('[data-view=settings]').click()
         page.locator('[data-settings-tab=sources]').click()
-        expect(page.locator('#settingSources')).to_contain_text('범용 목록 수집만 적용됩니다')
+        expect(page.locator('#settingSources')).to_contain_text('제공된 수집 전략을 선택할 수 있습니다')
         expect(page.locator('#settingSources')).to_contain_text('개발자에게 연락해 확인해 주세요')
         page.locator('[data-settings-tab=branding]').click()
         expect(page.locator('#brandingImages')).to_contain_text('MVP 이미지')

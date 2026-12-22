@@ -5,8 +5,9 @@ import binascii
 
 import yaml
 
-from meditip.collect.approval_records import SPECS as APPROVAL_SPECS
-from meditip.collect.approval_records import (
+from meditip.collect.adapters import rss_parser
+from meditip.collect.adapters.approval_records import SPECS as APPROVAL_SPECS
+from meditip.collect.adapters.approval_records import (
     ensure_single_approval_mode,
     import_approval_bytes,
 )
@@ -32,7 +33,7 @@ def route_get_api_sources(self, ctx, p):
                     "pagination": x.get("pagination", ""),
                     "parse": x.get("parse", ""),
                     "date_strategy": x.get("date_strategy", ""),
-                    "rss_available": bool(x.get("rss_id") or x.get("rss_ids")),
+                    "rss_available": rss_parser.RSS_ENABLED and bool(x.get("rss_id") or x.get("rss_ids")),
                     "rights_check_required": bool(x.get("rights_check_required")),
                 }
                 for x in configured.values()
@@ -66,6 +67,8 @@ def route_post_api_collect(self, ctx, p, obj):
         raise MessageError('SOURCE_SELECTION_INVALID')
     if mode not in ("rss", "board"):
         raise MessageError('COLLECTION_METHOD_INVALID')
+    if mode == "rss" and not rss_parser.RSS_ENABLED:
+        raise MessageError("RSS_DISABLED")
     if mode == "rss" and any(
         not (configured[k].get("rss_id") or configured[k].get("rss_ids"))
         or configured[k]["group"] != "mfds"

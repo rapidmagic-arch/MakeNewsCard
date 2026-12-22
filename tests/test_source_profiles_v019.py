@@ -47,8 +47,7 @@ def test_start_urls_are_list_addresses_not_homepages():
 
 def test_custom_source_gets_group_default_profile():
     industry = source_profile({'key': 'custom_x', 'label': '새 언론', 'group': 'industry'})
-    assert industry == {'label': '새 언론', 'parse': 'generic_article_link',
-                        'pagination': 'page_param', 'date_strategy': 'structured_or_context'}
+    assert {k:industry[k] for k in ('label','parse','pagination','date_strategy')} == {'label':'새 언론','parse':'generic_article_link','pagination':'page_param','date_strategy':'structured_or_context'}
     mfds = source_profile({'key': 'custom_y', 'label': '새 게시판', 'group': 'mfds'})
     assert mfds['pagination'] == 'server_period_page'
     assert mfds['parse'] == 'mfds_board_link_or_onclick'

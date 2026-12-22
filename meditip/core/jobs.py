@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 import yaml
 
-from meditip.collect.approval_records import ensure_single_approval_mode, save_live_approval
+from meditip.collect.adapters.approval_records import ensure_single_approval_mode, save_live_approval
 from meditip.core.db import connect, edition_rows, get_edition, log_run
 from meditip.core.edition_state import require_draft
 from meditip.core.messages import (

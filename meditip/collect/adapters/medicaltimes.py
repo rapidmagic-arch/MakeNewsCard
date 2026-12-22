@@ -5,9 +5,9 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 import requests
 from bs4 import BeautifulSoup
 
-from meditip.collect.date_parsing import norm_date, resolve_date_extractor
 from meditip.collect.http_client import get
-from meditip.collect.pagination import list_next_url
+from meditip.collect.strategies.date_parsing import norm_date, resolve_date_extractor
+from meditip.collect.strategies.pagination import list_next_url
 from meditip.core.messages import MessageError
 from meditip.core.metadata_quality import strip_rank_prefix
 

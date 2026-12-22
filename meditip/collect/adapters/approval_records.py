@@ -9,9 +9,9 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 import requests
 from bs4 import BeautifulSoup
 
-from meditip.collect.date_parsing import norm_date
 from meditip.collect.http_client import get
 from meditip.collect.source_links import approval_search_url
+from meditip.collect.strategies.date_parsing import norm_date
 from meditip.core.db import log_run, save_item
 from meditip.core.messages import MessageError
 

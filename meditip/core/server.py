@@ -10,9 +10,9 @@ import yaml
 
 from meditip.collect.api import GET_ROUTES as COLLECT_GET
 from meditip.collect.api import POST_ROUTES as COLLECT_POST
-from meditip.collect.approval_records import fetch_approval
+from meditip.collect.adapters.approval_records import fetch_approval
 from meditip.collect.source_profiles import source_specs
-from meditip.collect.medicaltimes import fetch_medicaltimes_detail
+from meditip.collect.adapters.medicaltimes import fetch_medicaltimes_detail
 from meditip.collect.collection_service import collect_source
 from meditip.core.app_config import load_project_env
 from meditip.core.db import connect, get_edition

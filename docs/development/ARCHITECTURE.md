@@ -40,7 +40,7 @@ Windows 실행 파일 또는 CLI -> localhost HTTP 서버 -> 기능별 API -> �
 
 ## 수집원 전략
 
-`collection_service.py`는 수집 실행·기간 판정·중복 검사·저장을 담당한다. `source_profiles.py`와 `config/sources.yaml`에서 기사 추출, 페이징, 날짜 추출을 각각 선택한다. `article_list.py`, `pagination.py`, `date_parsing.py`에서 해당 전략을 실행한다. 신규 수집원이 기존 패턴에 맞으면 YAML만 추가하고, 기존 페이지 구조와 날짜 필드를 대표 자료로 검증한다. RSS의 발견·교차 확인과 승인·허가 표의 공식 전체 건수 판정은 기존 별도 절차를 유지한다.
+`collection_service.py`는 수집 실행·기간 판정·중복 검사·저장을 담당한다. `source_profiles.py`와 `config/sources.yaml`에서 기사 추출, 페이징, 날짜 추출을 각각 선택한다. `article_list.py`, `pagination.py`, `date_parsing.py`에서 해당 전략을 실행한다. 공통 전략 파일은 `collect/strategies/`, 사이트별 어댑터는 `collect/adapters/`에 위치한다. 신규 수집원이 기존 패턴에 맞으면 YAML만 추가하고, 기존 페이지 구조와 날짜 필드를 대표 자료로 검증한다. RSS의 발견·교차 확인과 승인·허가 표의 공식 전체 건수 판정은 기존 별도 절차를 유지한다.
 
 | 설정 키 | 기존 선택지 |
 |---|---|

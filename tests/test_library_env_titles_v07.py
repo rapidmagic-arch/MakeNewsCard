@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import pytest
 from meditip.core.app_config import load_project_env
-from meditip.collect.article_list import parse_public_list
+from meditip.collect.strategies.article_list import parse_public_list
 from meditip.core.db import connect, setup, ensure_edition, save_item
 from meditip.review.editorial_review import group_proposal, proposal_for, prepare
 from meditip.library.archive import library_page, archived_html

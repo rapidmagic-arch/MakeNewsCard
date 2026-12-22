@@ -6,8 +6,11 @@ from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
-from meditip.collect.date_parsing import norm_date
+from meditip.collect.strategies.date_parsing import norm_date
 from meditip.core.metadata_quality import strip_rank_prefix
+
+# Temporarily disabled pending source-specific coverage verification.
+RSS_ENABLED = False
 
 
 def parse_feed(content, base, source_key, section):

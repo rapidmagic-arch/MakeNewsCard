@@ -7,8 +7,8 @@ from bs4 import BeautifulSoup
 from meditip.core.db import connect,setup,save_item,log_run,ensure_edition,edition_rows
 from meditip.review.editorial_review import prepare, import_ai
 from meditip.edit.decisions import set_top_order, update_decision
-from meditip.collect.rss_parser import parse_feed
-from meditip.collect.article_list import parse_public_list
+from meditip.collect.adapters.rss_parser import parse_feed
+from meditip.collect.strategies.article_list import parse_public_list
 from meditip.preview.rendering import render
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -99,7 +99,7 @@ def test_public_list_parser():
     assert out[0]['source_id']=='5001'
 
 def test_clinical_csv_import_and_table(tmp_path,testdb):
-    from meditip.collect.approval_records import import_approval_csv
+    from meditip.collect.adapters.approval_records import import_approval_csv
     f=tmp_path/'approvals.csv'
     f.write_text('의뢰자,제품명,임상시험제목,임상시험 단계,승인일,승인유형\n샘플의뢰자,샘플제제,시험 샘플 제목,3상,2026-11-18,변경승인\n',encoding='utf-8-sig')
     assert import_approval_csv(testdb,f,'clinical')['imported']==1

@@ -38,10 +38,7 @@ function collectInputError(keys,start,end,mode,maxRecords){
  if(!start||!end||start>end)return uiText("UI_COLLECT_019");
  if(start!==db.edition.period_start||end!==db.edition.period_end)
   return uiText("UI_COLLECT_020")+start+' ~ '+end+uiText("UI_COLLECT_021")+db.edition.period_start+' ~ '+db.edition.period_end+uiText("UI_COLLECT_022");
- if(mode==='rss'){
-  const unsupported=keys.filter(k=>!sourceCatalog.get(k)?.rss_available||sourceCatalog.get(k)?.group!=='mfds');
-  if(unsupported.length)return uiText("UI_COLLECT_023")+unsupported.join(', ')+uiText("UI_COLLECT_024");
- }
+ if(mode==='rss')return uiText("RSS_DISABLED");
  if(!Number.isInteger(maxRecords)||maxRecords<1||maxRecords>500)return uiText("UI_COLLECT_025");
  if(keys.some(k=>sourceCatalog.get(k)?.group==='industry')&&!$('mediaRights').checked)
   return uiText("UI_COLLECT_026");
@@ -79,6 +76,7 @@ function renderFinalCollection(){
   const stats=[];
   if(d.official_total!=null)stats.push(uiText("UI_COLLECT_044")+Number(d.official_total)+uiText("UI_COLLECT_035"),uiText("UI_COLLECT_045")+records+uiText("UI_COLLECT_035"));
   else stats.push(uiText("UI_COLLECT_046")+records+uiText("UI_COLLECT_035"));
+  if(d.in_period_records!=null)stats.push(uiText("UI_SOURCE_IN_PERIOD")+Number(d.in_period_records)+uiText("UI_COLLECT_035"),uiText("UI_SOURCE_UNDATED")+Number(d.undated||0)+uiText("UI_COLLECT_035"));
   stats.push(uiText("UI_COLLECT_047")+Number(sc.new||0)+uiText("UI_COLLECT_035"),uiText("UI_COLLECT_048")+Number(sc.unchanged||0)+uiText("UI_COLLECT_035"),uiText("UI_COLLECT_049")+Number(sc.changed||0)+uiText("UI_COLLECT_035"),uiText("UI_COLLECT_050")+(failed?1:0)+uiText("UI_COLLECT_035"));
   if(d.cancelled_only)stats.push(uiText("UI_COLLECT_051")+Number(d.cancelled_only)+uiText("UI_COLLECT_035"));
   const skipped=Array.isArray(d.skipped)?d.skipped.length:Number(d.skipped||0);
@@ -116,6 +114,7 @@ function showCollection(j){
   const stats=[];
   if(official){stats.push(uiText("UI_COLLECT_044")+Number(x.official_total)+uiText("UI_COLLECT_035"),uiText("UI_COLLECT_045")+records+uiText("UI_COLLECT_035"));}
   else stats.push(uiText("UI_COLLECT_046")+records+uiText("UI_COLLECT_035"));
+  if(x.in_period_records!=null)stats.push(uiText("UI_SOURCE_IN_PERIOD")+Number(x.in_period_records)+uiText("UI_COLLECT_035"),uiText("UI_SOURCE_UNDATED")+Number(x.undated||0)+uiText("UI_COLLECT_035"));
   if(x.save_counts)stats.push(uiText("UI_COLLECT_047")+Number(x.save_counts.new||0)+uiText("UI_COLLECT_035"),uiText("UI_COLLECT_048")+Number(x.save_counts.unchanged||0)+uiText("UI_COLLECT_035"),uiText("UI_COLLECT_049")+Number(x.save_counts.changed||0)+uiText("UI_COLLECT_035"));
   if(x.cancelled_only)stats.push(uiText("UI_COLLECT_051")+Number(x.cancelled_only)+uiText("UI_COLLECT_035"));if(x.skipped)stats.push(uiText("UI_COLLECT_052")+Number(x.skipped)+uiText("UI_COLLECT_037"));
   html+='<div class="collection-result-row'+(warning?' has-warning':'')+'"><div class="collection-result-heading"><strong>'+esc(sourceLabel[x.source]||x.source)+'</strong>'+(warning?'<span class="tag '+(failed?'warn':'tag-review')+'">'+(failed?uiText("UI_COLLECT_055"):records===0?uiText("UI_COLLECT_067"):uiText("UI_COLLECT_068"))+'</span>':'')+'</div><div class="collection-result-stats">'+stats.map(v=>'<span>'+esc(v)+'</span>').join('')+'</div>';

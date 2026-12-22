@@ -72,7 +72,7 @@ jobs:
           $oldKey = $env:OPENAI_API_KEY
           Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-          $proc = Start-Process -FilePath $exe -ArgumentList "--data-dir `"$homeDir`" --port 18765 --no-browser" -PassThru
+          $proc = Start-Process -FilePath $exe -ArgumentList "--data-dir `"$homeDir`" --port 18765 --no-browser" -WindowStyle Hidden -PassThru
           try {
             $base = 'http://127.0.0.1:18765'
             $ready = $false
@@ -86,6 +86,17 @@ jobs:
             $settings = Invoke-RestMethod "$base/api/settings"
             if (!$settings.ai_api_available) { throw 'External .env not loaded' }
             if (($settings | ConvertTo-Json -Depth 10) -match 'local-smoke-placeholder') { throw 'API key exposed' }
+            if (!(Test-Path (Join-Path $homeDir 'config/sources.yaml')) -or !(Test-Path (Join-Path $homeDir 'config/editorial.yaml'))) { throw 'Portable config missing' }
+            if ($settings.source_lock.configured -or $settings.source_lock.enabled) { throw 'Initial source settings must be locked' }
+            $tokenMatch = [regex]::Match($html.Content, 'name="local-token" content="([^"]+)"')
+            if (!$tokenMatch.Success) { throw 'Local token not found' }
+            $headers = @{ "X-Local-Token" = $tokenMatch.Groups[1].Value; "Origin" = $base }
+            $fixturePin = "4269"
+            $setup = Invoke-RestMethod "$base/api/settings/sources/lock" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{action='setup'; pin=$fixturePin; confirm_pin=$fixturePin} | ConvertTo-Json)
+            if (!$setup.source_lock.enabled) { throw 'Failed to unlock source settings' }
+            $change = Invoke-RestMethod "$base/api/settings/sources/save" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{key='yakup'; url='https://www.yakup.com/news/index.html?num_start=32&cat=all'; pagination='offset_num_start'; offset_step=24; date_strategy='dedicated_list_date'; date_selector='.name_con span.date'; page_delay=0.5} | ConvertTo-Json)
+            $changed = $change.sources | Where-Object key -eq 'yakup'
+            if ($changed.offset_step -ne 24 -or $changed.url -notmatch 'num_start=0' -or $changed.page_delay -ne 0.5) { throw 'Source strategy settings did not save' }
             $edition = Invoke-RestMethod "$base/api/edition"
             if ($edition.edition.status -ne 'draft' -or $edition.items.Count -ne 0) { throw 'Unexpected initial state' }
             $preview = Invoke-WebRequest "$base/preview/html"
@@ -97,6 +108,18 @@ jobs:
             $saved = Invoke-WebRequest "$base/export/html"
             $exports = @(Get-ChildItem (Join-Path $homeDir 'files/exports') -Recurse -Filter '*.html')
             if ($exports.Count -ne 1) { throw 'Managed HTML export missing' }
+            & "$env:SystemRoot\System32\taskkill.exe" /PID $proc.Id /T /F 2>$null
+            Start-Sleep -Seconds 2
+            $proc = Start-Process -FilePath $exe -ArgumentList "--data-dir `"$homeDir`" --port 18765 --no-browser" -WindowStyle Hidden -PassThru
+            $ready = $false
+            for ($i = 0; $i -lt 90; $i++) {
+              try { $settings2 = Invoke-RestMethod "$base/api/settings" -TimeoutSec 2; $ready = $true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if (!$ready) { throw 'Packaged application failed to restart' }
+            if (!$settings2.source_lock.configured -or $settings2.source_lock.enabled) { throw 'PIN or default locked state failed after restart' }
+            $restored = $settings2.sources | Where-Object key -eq 'yakup'
+            if ($restored.offset_step -ne 24 -or $restored.page_delay -ne 0.5 -or $restored.url -notmatch 'num_start=0') { throw 'Saved source settings lost after restart' }
+            Write-Host 'PACKAGED CONFIG RESTART PASS'
             Write-Host 'PACKAGED WINDOWS SMOKE PASS'
           } finally {
             & "$env:SystemRoot\System32\taskkill.exe" /PID $proc.Id /T /F 2>$null

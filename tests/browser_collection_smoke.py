@@ -119,9 +119,7 @@ with sync_playwright() as pl:
     page.locator('#colStart').fill('2026-11-16')
     page.locator('#colEnd').fill('2026-11-22')
     assert page.locator('.collect-advanced').evaluate('el=>el.open')  # 수집 방식 옵션은 펼쳐져 있다
-    page.locator('#colMethod').select_option('rss')
-    page.locator('#startCollection').click()
-    assert 'RSS가 설정되지 않은 사이트' in page.locator('#collectionResults').inner_text()
+    assert page.locator('#colMethod option[value="rss"]').is_disabled()
     assert page.evaluate('window.__collectCalls')==0
     page.locator('#colMethod').select_option('board')
     page.locator('#startCollection').click()

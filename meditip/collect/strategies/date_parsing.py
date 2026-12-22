@@ -2,7 +2,7 @@
 
 import email.utils
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from functools import partial
 
 DATE_RE = re.compile(
@@ -10,9 +10,27 @@ DATE_RE = re.compile(
 )
 
 
+KST = timezone(timedelta(hours=9))
+
+
 def norm_date(text):
     if not text:
         return None
+    # Offset-aware timestamps refer to publication time in the Korean collection period.
+    iso = re.search(
+        r"(?<!\d)20\d\d-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})(?!\d)",
+        text,
+    )
+    if iso:
+        try:
+            return (
+                datetime.fromisoformat(iso.group().replace("Z", "+00:00"))
+                .astimezone(KST)
+                .date()
+                .isoformat()
+            )
+        except ValueError:
+            pass
     km = re.search(r"(20\d\d)년\s*(\d{1,2})월\s*(\d{1,2})일", text)
     if km:
         try:
@@ -35,7 +53,7 @@ def norm_date(text):
             return None
     try:
         dt = email.utils.parsedate_to_datetime(text)
-        return dt.date().isoformat()
+        return (dt.astimezone(KST) if dt.tzinfo is not None else dt).date().isoformat()
     except (ValueError, TypeError, IndexError):
         return None
 
@@ -131,14 +149,16 @@ def _dedicated_list_date(context, period, selector):
     element = context.select_one(selector)
     if element is None:
         return None, "unknown"
-    date = norm_date(
-        str(
-            element.get("datetime")
-            or element.get("data-date")
-            or element.get_text(" ", strip=True)
-        )
+    raw = str(
+        element.get("datetime")
+        or element.get("data-date")
+        or element.get_text(" ", strip=True)
     )
-    return (date, "dedicated_list_date") if date else (None, "unknown")
+    date = norm_date(raw)
+    if date:
+        return date, "dedicated_list_date"
+    short = _short_date_with_period_year(raw, period)
+    return (short, "short_date_period_year") if short else (None, "unknown")
 
 
 DATE_EXTRACTORS = {

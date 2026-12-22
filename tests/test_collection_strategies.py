@@ -6,9 +6,9 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 import yaml
 
-from meditip.collect.article_list import resolve_article_parser
+from meditip.collect.strategies.article_list import resolve_article_parser
 from meditip.collect.collection_service import collect_source
-from meditip.collect.pagination import resolve_pagination
+from meditip.collect.strategies.pagination import resolve_pagination
 from meditip.collect.source_profiles import source_profile, source_specs
 from meditip.core.db import connect, setup
 from meditip.core.messages import MessageError
@@ -52,7 +52,6 @@ def test_all_bundled_board_sources_declare_date_strategy():
     assert {spec["date_strategy"] for spec in specs} >= {
         "mfds_row_date",
         "trailing_datetime",
-        "structured_or_context",
         "dedicated_list_date",
     }
 

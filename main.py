@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from meditip.collect.approval_records import import_approval_csv
+from meditip.collect.adapters.approval_records import import_approval_csv
 from meditip.collect.source_profiles import source_specs
 from meditip.collect.collection_service import collect_source, import_snapshot
 from meditip.core.app_config import load_project_env

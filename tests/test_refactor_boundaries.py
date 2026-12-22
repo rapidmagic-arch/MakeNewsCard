@@ -31,7 +31,7 @@ def test_route_registry_preserves_all_endpoints():
     )
     for name, registry, count in (
         ("GET_ROUTES", GET_ROUTES, 16),
-        ("POST_ROUTES", POST_ROUTES, 28),
+        ("POST_ROUTES", POST_ROUTES, 29),
     ):
         paths = [path for domain in domains for path in getattr(domain, name)]
         assert len(paths) == len(set(paths)) == len(registry) == count

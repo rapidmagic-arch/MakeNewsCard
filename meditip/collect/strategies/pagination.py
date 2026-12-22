@@ -6,7 +6,7 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
-from meditip.collect.article_fields import ARTICLE_RE
+from meditip.collect.strategies.article_fields import ARTICLE_RE
 
 PAGE_PARAM_NAMES = (
     "page",
@@ -97,6 +97,43 @@ def _pagination_extra_params(soup):
     return extra
 
 
+def _offset_next_url(content, current_url, seen_urls, offset_step):
+    """Offset strategies must never turn numbered article links into page= parameters."""
+    here = urlsplit(current_url)
+    query = dict(parse_qsl(here.query, keep_blank_values=True))
+    try:
+        current = int(query.get("num_start", "0"))
+    except ValueError:
+        return None
+    candidates = []
+    for anchor in BeautifulSoup(content, "html.parser").find_all("a", href=True):
+        href = urljoin(current_url, anchor["href"])
+        if ARTICLE_RE.search(href):
+            continue
+        u = urlsplit(href)
+        values = dict(parse_qsl(u.query, keep_blank_values=True))
+        raw = values.get("num_start", "")
+        if (
+            u.scheme != "https"
+            or u.hostname != here.hostname
+            or u.path != here.path
+            or not raw.isdecimal()
+            or int(raw) <= current
+        ):
+            continue
+        merged = {**query, **values}
+        merged.pop("page", None)
+        url = urlunsplit((u.scheme, u.netloc, u.path, urlencode(merged), ""))
+        if url not in seen_urls and url != current_url:
+            candidates.append((int(raw), url))
+    if candidates:
+        return min(candidates)[1]
+    query["num_start"] = str(current + offset_step)
+    query.pop("page", None)
+    nxt = urlunsplit((here.scheme, here.netloc, here.path, urlencode(query), ""))
+    return nxt if nxt not in seen_urls and nxt != current_url else None
+
+
 def list_next_url(
     content,
     current_url,
@@ -113,6 +150,8 @@ def list_next_url(
     back to page 1. JavaScript pagination anchors are rebuilt from the
     page's own form fields.
     """
+    if strategy == "offset_num_start":
+        return _offset_next_url(content, current_url, seen_urls, offset_step)
     soup = BeautifulSoup(content, "html.parser")
     current = _list_current_page(soup, current_url)
     candidates = []
@@ -224,7 +263,7 @@ def normalize_start_url(url, key=None, *, profile=None):
     base = urlsplit(url)
     query = dict(parse_qsl(base.query, keep_blank_values=True))
     if kind == "offset_num_start":
-        query.setdefault("num_start", "0")
+        query["num_start"] = "0"
     elif "page_start" in profile:
         name, _ = _page_param(base.query)
         query[name or "page"] = str(profile["page_start"])
@@ -241,7 +280,7 @@ class PaginationStrategy:
 
     def request_url(self, page, current_url, start, end):
         if self.kind == "server_period_page":
-            from meditip.collect.mfds_board import mfds_list_url
+            from meditip.collect.adapters.mfds_board import mfds_list_url
 
             return mfds_list_url(self.initial_url, page, start, end)
         return current_url

@@ -104,6 +104,9 @@ def setup(con):
       ai_recommended INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY(edition_id,item_id)
     );
+    CREATE TABLE IF NOT EXISTS source_admin (
+      id INTEGER PRIMARY KEY CHECK(id=1), salt BLOB NOT NULL, digest BLOB NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS newsletter_branding (key TEXT PRIMARY KEY,value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS edition_confirmations (
       edition_id TEXT PRIMARY KEY REFERENCES editions(id),

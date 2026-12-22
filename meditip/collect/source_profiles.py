@@ -1,6 +1,9 @@
 """Source configuration, legacy defaults, and validated strategy selection."""
 
+import math
 from urllib.parse import urlsplit
+
+import soupsieve
 
 from meditip.core.messages import MessageError
 
@@ -103,6 +106,37 @@ def source_profile(spec):
         if type(offset_step) is not int or offset_step < 1:
             raise MessageError("SOURCE_STRATEGY_INVALID")
         profile["offset_step"] = offset_step
+    for field in ("list_selector", "link_selector"):
+        value = spec.get(field, "")
+        if not isinstance(value, str) or len(value) > 200:
+            raise MessageError("SOURCE_STRATEGY_INVALID")
+        if value.strip():
+            try:
+                soupsieve.compile(value)
+            except soupsieve.SelectorSyntaxError as exc:
+                raise MessageError("SOURCE_STRATEGY_INVALID") from exc
+        profile[field] = value.strip()
+    if profile.get("date_selector"):
+        try:
+            if len(profile["date_selector"]) > 200:
+                raise ValueError("selector length")
+            soupsieve.compile(profile["date_selector"])
+        except (ValueError, soupsieve.SelectorSyntaxError) as exc:
+            raise MessageError("SOURCE_STRATEGY_INVALID") from exc
+    for field, default, minimum, maximum in (
+        ("read_timeout", 15, 5, 120),
+        ("first_page_timeout", 40 if key == "medicaltimes" else 15, 5, 120),
+        ("page_delay", 0.3, 0.3, 30),
+    ):
+        value = spec.get(field, default)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or not minimum <= value <= maximum
+        ):
+            raise MessageError("SOURCE_STRATEGY_INVALID")
+        profile[field] = value
     return profile
 
 
@@ -119,6 +153,31 @@ def _known_list_url(spec):
     return spec.get("url")
 
 
+KNOWN_PUBLIC_LIST_SCOPE = {
+    ("dailypharm", "www.dailypharm.com"): {
+        "list_selector": ".content_list ul.act_list_sty2 li",
+        "link_selector": 'a[href*="/user/news/"]',
+    },
+    ("medisobizanews", "www.medisobizanews.com"): {
+        "list_selector": "#section-list li",
+        "link_selector": "h4.titles a",
+        "date_strategy": "dedicated_list_date",
+        "date_selector": "em.info.dated",
+    },
+    ("kpanews", "www.kpanews.co.kr"): {
+        "list_selector": "li.altlist-webzine-item",
+        "link_selector": "h2.altlist-subject a",
+        "date_strategy": "dedicated_list_date",
+        "date_selector": ".altlist-info .altlist-info-item:last-child",
+    },
+    ("yakup", "www.yakup.com"): {
+        "list_selector": '.news_list_con .list_con .list_div .info_con > ul > li > a[href*="nid="][href*="num_start="]',
+        "date_strategy": "dedicated_list_date",
+        "date_selector": ".name_con span.date",
+    },
+}
+
+
 def source_specs(config):
     for board in config["sources"]["mfds"]["boards"]:
         spec = {**board, "group": "mfds", "method": "mfds_board"}
@@ -131,4 +190,8 @@ def source_specs(config):
             "html_section": "industry.unclassified",
         }
         spec["url"] = _known_list_url(spec)
+        for key, value in KNOWN_PUBLIC_LIST_SCOPE.get(
+            (spec.get("key"), urlsplit(spec["url"]).hostname), {}
+        ).items():
+            spec.setdefault(key, value)
         yield {**spec, **source_profile(spec)}

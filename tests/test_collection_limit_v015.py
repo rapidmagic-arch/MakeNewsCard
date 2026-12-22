@@ -2,8 +2,8 @@
 from urllib.parse import parse_qs, urlparse
 
 from meditip.collect.collection_service import collect_source
-from meditip.collect.article_list import parse_public_list
-from meditip.collect.pagination import list_next_url
+from meditip.collect.strategies.article_list import parse_public_list
+from meditip.collect.strategies.pagination import list_next_url
 from meditip.collect.source_profiles import source_specs
 from meditip.core.db import connect, setup
 
@@ -226,7 +226,7 @@ def test_kpanews_short_date_gets_period_year():
     assert by_url['https://www.kpanews.co.kr/news/articleView.html?idxno=2'] == '2026-12-30'
 
 
-def test_kpanews_pages_stop_at_period_start(tmp_path):
+def test_generic_load_more_pages_stop_at_period_start(tmp_path):
     # 연도 없는 날짜도 기간 판정에 들어가, 기간 시작일보다 오래된
     # 페이지에서 멈추고 기간 밖 기사는 수집되지 않는다.
     def page(items, next_page=None):
@@ -242,7 +242,7 @@ def test_kpanews_pages_stop_at_period_start(tmp_path):
         2: page([(3, '12-18'), (4, '12-15')], next_page=3),
         3: page([(5, '12-10')]),
     })
-    spec = {'key': 'kpanews', 'group': 'industry',
+    spec = {'key': 'custom_load_more', 'group': 'industry', 'pagination':'load_more_page',
             'url': 'https://www.kpanews.co.kr/news/articleList.html?view_type=sm',
             'html_section': 'industry.unclassified'}
     with connect(tmp_path / 'news.db') as c:
@@ -256,12 +256,12 @@ def test_kpanews_pages_stop_at_period_start(tmp_path):
 
 def test_yakup_num_start_offset_sequence():
     # 약업신문 num_start: 1페이지 0, 2페이지 16, 3페이지 32 (16씩 증가).
-    from meditip.collect.pagination import normalize_start_url
+    from meditip.collect.strategies.pagination import normalize_start_url
     base = 'https://www.yakup.com/news/index.html'
     start = normalize_start_url(base, 'yakup')
     assert 'num_start=0' in start
-    # 이미 있으면 그대로 둔다.
-    assert normalize_start_url(base + '?num_start=16', 'yakup').endswith('num_start=16')
+    # 등록 주소에 이전 오프셋이 있어도 항상 첫 페이지부터 수집한다.
+    assert normalize_start_url(base + '?num_start=16', 'yakup').endswith('num_start=0')
     html = ''.join(
         f'<a href="/news/index.html?num_start={offset}&cat=all">{n}</a>'
         for n, offset in ((1, 0), (2, 16), (3, 32)))
