@@ -534,3 +534,10 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 
 .app-main .detail-meta{margin:6px 0 2px}
 .app-main .detail-checks{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0}
+
+/* ui-friendly-flow: 검토 진행 영역 스크롤 고정 (토글로 해제 가능, 기본 켜짐) */
+.review-process-head{display:flex;justify-content:flex-end;margin-bottom:6px}
+.review-process-pin{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#52687c;cursor:pointer}
+.review-process-pin input{margin:0;accent-color:#1c708b}
+.review-process.is-sticky{position:sticky;top:8px;z-index:60;background:#fff;box-shadow:0 6px 18px rgba(27,56,91,.12)}
+@media(max-width:640px){.review-process.is-sticky{top:0;padding:10px 12px}.review-process .process-step{min-width:calc(50% - 18px);padding:7px 6px}.review-process .process-arrow{display:none}.review-process .process-next{margin:8px 0 0}}

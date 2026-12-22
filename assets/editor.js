@@ -676,6 +676,14 @@ document.addEventListener('click',e=>{
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&wrap.classList.contains('open')){setOpen(false);btn.focus();}});
 })();
 
+/* ui-friendly-flow: 검토 진행 영역 고정 토글 (기본 켜짐, 브라우저 저장) */
+(function(){
+ const box=$('reviewProcessSticky'),section=$('reviewProcessSection');if(!box||!section)return;
+ let on=true;try{on=localStorage.getItem('meditip.review-process-sticky.v1')!=='0'}catch(e){}
+ box.checked=on;section.classList.toggle('is-sticky',on);
+ box.addEventListener('change',()=>{section.classList.toggle('is-sticky',box.checked);try{localStorage.setItem('meditip.review-process-sticky.v1',box.checked?'1':'0')}catch(e){}});
+})();
+
 /* ui-friendly-flow: 검토 진행 과정 표시 (기존 건수 재사용) */
 function renderReviewProcess(counts,top,analysed,media){
  const el=$('reviewProcess');if(!el)return;
