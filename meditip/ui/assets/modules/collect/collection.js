@@ -120,7 +120,23 @@ function showCollection(j){
  if(isRunning)collectionWasActive=true;
  if(!isRunning&&collectionWasActive){collectionWasActive=false;load().catch(e=>{$('feedback').textContent=e.message})}
 }
-async function pollCollection(){if(pollBusy)return;pollBusy=true;try{const r=await fetch('/api/collection');if(r.ok)showCollection(await r.json())}catch(err){$('collectionState').textContent='상태 조회 오류: '+err.message}finally{pollBusy=false}}
+async function pollCollection(){
+ if(pollBusy||collectionSubmitting)return;
+ pollBusy=true;
+ const generation=collectionGeneration;
+ try{
+  const response=await fetch('/api/collection');
+  if(!response.ok)return;
+  const job=await response.json();
+  if(collectionSubmitting||generation!==collectionGeneration)return;
+  const marker=approvalJobMarker(job);
+  if(completedCollectionMarker&&completedCollectionMarker===marker&&job.edition_id===db?.edition?.id)return;
+  completedCollectionMarker=null;
+  showCollection(job);
+ }catch(err){
+  if(!collectionSubmitting&&generation===collectionGeneration)$('collectionState').textContent='상태 조회 오류: '+err.message;
+ }finally{pollBusy=false}
+}
 async function waitCollectionDone(){for(let i=0;i<600;i++){const r=await fetch('/api/collection');if(!r.ok)return null;const j=await r.json();showCollection(j);if(j.state!=='running')return j;await new Promise(res=>setTimeout(res,1500));}return null}
 try{const savedLimit=Number(localStorage.getItem('meditip.collect-limit.v1'));if(Number.isInteger(savedLimit)&&savedLimit>=1&&savedLimit<=500)$('colLimit').value=savedLimit}catch(e){}
 $('colLimit').addEventListener('change',()=>{const v=Number($('colLimit').value);if(Number.isInteger(v)&&v>=1&&v<=500)try{localStorage.setItem('meditip.collect-limit.v1',String(v))}catch(e){}});
@@ -130,7 +146,7 @@ $('startCollection').addEventListener('click',async()=>{
  const method=$('colMethod').value,maxRecords=Number($('colLimit').value);
  const invalid=collectInputError(keys,start,end,method,maxRecords);
  if(invalid){collectError(invalid);if(db?.edition&&(start!==db.edition.period_start||end!==db.edition.period_end))$('newEdition').focus();return}
- collectionError='';collectionSubmitting=true;approvalSummaryText='';approvalSummaryMarker='';
+ collectionError='';collectionSubmitting=true;approvalSummaryText='';approvalSummaryMarker='';completedCollectionMarker=null;collectionGeneration++;
  $('startCollection').disabled=true;$('newEdition').disabled=true;
  $('collectionResults').textContent='';$('collectionResults').hidden=true;$('collectionState').textContent='수집 요청 전송 중';
  try{
@@ -138,7 +154,7 @@ $('startCollection').addEventListener('click',async()=>{
   if(keys.length){const result=await api('/api/collect',{sources:keys,start,end,method,max_records:maxRecords,rights_acknowledged:$('mediaRights').checked});showCollection(result);const doneGeneral=await waitCollectionDone();if(doneGeneral?.results)generalOutcomes.push(...doneGeneral.results);}
   const approvalKinds=approvalSelected(),approvalOutcomes=[];let lastApprovalJob=null;
   for(const kind of approvalKinds){try{const r=await api('/api/approval/collect',{kind});showCollection(r);const done=await waitCollectionDone();if(done){lastApprovalJob=done;if(done.results)approvalOutcomes.push(...done.results);}}catch(err){approvalOutcomes.push({source:'official_live_'+kind,status:'failed',records:0,issues:[err.message]});}}
-  if(approvalOutcomes.length){const allOutcomes=[...generalOutcomes,...approvalOutcomes];const ok=allOutcomes.filter(x=>x.status!=='failed').length;showCollection({state:ok?'finished':'failed',processed:allOutcomes.length,total:allOutcomes.length,results:allOutcomes,error:ok?null:'모든 수집 조회 실패'});approvalSummaryText=approvalSummary(approvalOutcomes,approvalKinds.length);approvalSummaryMarker=lastApprovalJob?approvalJobMarker(lastApprovalJob):lastApprovalMarker;if(lastApprovalJob)lastApprovalMarker=approvalSummaryMarker;$('approvalStatus').textContent=approvalSummaryText;}
+  if(approvalOutcomes.length){const allOutcomes=[...generalOutcomes,...approvalOutcomes];const ok=allOutcomes.filter(x=>x.status!=='failed').length;showCollection({state:ok?'finished':'failed',processed:allOutcomes.length,total:allOutcomes.length,results:allOutcomes,error:ok?null:'모든 수집 조회 실패'});approvalSummaryText=approvalSummary(approvalOutcomes,approvalKinds.length);approvalSummaryMarker=lastApprovalJob?approvalJobMarker(lastApprovalJob):lastApprovalMarker;if(lastApprovalJob){lastApprovalMarker=approvalSummaryMarker;completedCollectionMarker=approvalSummaryMarker;}$('approvalStatus').textContent=approvalSummaryText;}
  }
  catch(err){collectError('실행 오류: '+err.message)}
  finally{collectionSubmitting=false;$('startCollection').disabled=collectionRunning;$('newEdition').disabled=collectionRunning}
@@ -147,7 +163,7 @@ $('newEdition').addEventListener('click',async()=>{
  const status=$('editionSetupStatus'),start=$('colStart').value,end=$('colEnd').value,id=$('newEditionId').value.trim();
  status.textContent='';if(!start||!end||end<start){status.textContent='시작일과 종료일을 올바르게 지정하세요.';return}if(id&&!/^[0-9A-Za-z_-]{4,72}$/.test(id)){status.textContent='회차 ID는 영문·숫자·-·_ 4~72자만 가능합니다. 회차 제목에는 한글을 사용할 수 있습니다.';return}
  try{const r=await api('/api/edition/new',{start:$('colStart').value,end:$('colEnd').value,target:4,edition_id:$('newEditionId').value.trim()||undefined,title:$('newEditionTitle').value.trim()||undefined});
- detailDirty=false;detailItemId=null;cardDrafts.clear();selectedIds.clear();pageIndex=0;cardIndex=0;publicationDirty=false;lastApprovalMarker='';approvalSummaryText='';approvalSummaryMarker='';clearDrop('approvalFile');clearDrop('aiJsonFile');$('approvalStatus').textContent='';
+ detailDirty=false;detailItemId=null;cardDrafts.clear();selectedIds.clear();pageIndex=0;cardIndex=0;publicationDirty=false;lastApprovalMarker='';approvalSummaryText='';approvalSummaryMarker='';completedCollectionMarker=null;collectionGeneration++;clearDrop('approvalFile');clearDrop('aiJsonFile');$('approvalStatus').textContent='';
  $('colStart').value='';$('colEnd').value='';collectionError='';await load();await pollCollection();$('editionSetupStatus').textContent=''}
  catch(err){$('editionSetupStatus').textContent='회차 오류: '+err.message}
 });

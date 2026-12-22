@@ -32,7 +32,7 @@ async function switchToEdition(id){
  if(!id||!db||id===db.edition.id)return true;
  if(detailDirty&&!confirm('저장하지 않은 기사 편집이 있어. 회차를 변경할까?'))return false;
  await api('/api/edition/select',{edition_id:id});
- detailDirty=false;detailItemId=null;cardDrafts.clear();selectedIds.clear();pageIndex=0;cardIndex=0;publicationDirty=false;lastApprovalMarker='';approvalSummaryText='';approvalSummaryMarker='';clearDrop('approvalFile');clearDrop('aiJsonFile');$('approvalStatus').textContent='';
+ detailDirty=false;detailItemId=null;cardDrafts.clear();selectedIds.clear();pageIndex=0;cardIndex=0;publicationDirty=false;lastApprovalMarker='';approvalSummaryText='';approvalSummaryMarker='';completedCollectionMarker=null;collectionGeneration++;clearDrop('approvalFile');clearDrop('aiJsonFile');$('approvalStatus').textContent='';
  $('colStart').value='';$('colEnd').value='';await load();refreshPreview();return true;
 }
 $('librarySearchButton').addEventListener('click',()=>{libraryPageNumber=1;loadLibrary()});
