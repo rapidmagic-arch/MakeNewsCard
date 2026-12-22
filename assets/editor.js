@@ -1,5 +1,5 @@
 
-'use strict';const TOKEN=document.querySelector('meta[name="local-token"]').content;let db=null;let reviewGroups=[],editingReviewGroupId=null;let queueKind="recommended", detailItemId=null, detailDirty=false, aiReady=false;const selectedIds=new Set();const $=id=>document.getElementById(id);const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+'use strict';const TOKEN=document.querySelector('meta[name="local-token"]').content;let db=null;let reviewGroups=[],editingReviewGroupId=null;let queueKind="recommended", detailItemId=null, detailDirty=false, aiReady=false;const selectedIds=new Set();const cardDrafts=new Map();const $=id=>document.getElementById(id);const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sec=['mfds.guides','mfds.regulations','mfds.press','mfds.notices','industry.policy','industry.market','industry.global','industry.rnd','industry.unclassified','company.news','clinical.approval','clinical.treatment','drug.approvals'];
 const sectionLabel={'mfds.guides':'식약처 지침·안내서','mfds.regulations':'식약처 고시·법령','mfds.press':'식약처 보도자료','mfds.notices':'식약처 공지·공고','industry.policy':'정책','industry.market':'시장','industry.global':'글로벌','industry.rnd':'연구개발','industry.unclassified':'미분류','company.news':'회사 소식','clinical.approval':'임상시험 승인','clinical.treatment':'치료목적 사용승인','drug.approvals':'의약품 허가'};
 const sourceLabel={'guides_staff':'공무원지침서','guides_citizen':'민원인안내서','preannouncements':'입법·행정예고','enacted_notices':'제·개정고시','laws':'법령','press':'보도자료','notice':'공지','announcement':'공고','dailypharm':'데일리팜','medisobizanews':'메디소비자뉴스','medicaltimes':'메디칼타임즈','kpanews':'약사공론','yakup':'약업신문','company_manual':'메디팁 등록 자료','official_csv_clinical':'임상시험 CSV','official_csv_treatment':'치료목적 CSV','official_csv_drug':'품목허가 CSV','csv_clinical':'임상시험 CSV','csv_treatment':'치료목적 CSV','csv_drug':'품목허가 CSV','official_live_clinical':'임상시험 공식 조회','official_live_treatment':'치료목적 공식 조회','official_live_drug':'품목허가 공식 조회'};
@@ -101,7 +101,7 @@ async function switchToEdition(id){
  if(!id||!db||id===db.edition.id)return true;
  if(detailDirty&&!confirm('저장하지 않은 기사 편집이 있어. 회차를 변경할까?'))return false;
  await api('/api/edition/select',{edition_id:id});
- detailDirty=false;detailItemId=null;selectedIds.clear();pageIndex=0;cardIndex=0;publicationDirty=false;lastApprovalMarker='';approvalSummaryText='';approvalSummaryMarker='';clearDrop('approvalFile');clearDrop('aiJsonFile');$('approvalStatus').textContent='';
+ detailDirty=false;detailItemId=null;cardDrafts.clear();selectedIds.clear();pageIndex=0;cardIndex=0;publicationDirty=false;lastApprovalMarker='';approvalSummaryText='';approvalSummaryMarker='';clearDrop('approvalFile');clearDrop('aiJsonFile');$('approvalStatus').textContent='';
  $('colStart').value='';$('colEnd').value='';await load();refreshPreview();return true;
 }
 $('librarySearchButton').addEventListener('click',()=>{libraryPageNumber=1;loadLibrary()});
@@ -310,7 +310,7 @@ $('newEdition').addEventListener('click',async()=>{
  const status=$('editionSetupStatus'),start=$('colStart').value,end=$('colEnd').value,id=$('newEditionId').value.trim();
  status.textContent='';if(!start||!end||end<start){status.textContent='시작일과 종료일을 올바르게 지정하세요.';return}if(id&&!/^[0-9A-Za-z_-]{4,72}$/.test(id)){status.textContent='회차 ID는 영문·숫자·-·_ 4~72자만 가능합니다. 회차 제목에는 한글을 사용할 수 있습니다.';return}
  try{const r=await api('/api/edition/new',{start:$('colStart').value,end:$('colEnd').value,target:4,edition_id:$('newEditionId').value.trim()||undefined,title:$('newEditionTitle').value.trim()||undefined});
- detailDirty=false;detailItemId=null;selectedIds.clear();pageIndex=0;cardIndex=0;publicationDirty=false;lastApprovalMarker='';approvalSummaryText='';approvalSummaryMarker='';clearDrop('approvalFile');clearDrop('aiJsonFile');$('approvalStatus').textContent='';
+ detailDirty=false;detailItemId=null;cardDrafts.clear();selectedIds.clear();pageIndex=0;cardIndex=0;publicationDirty=false;lastApprovalMarker='';approvalSummaryText='';approvalSummaryMarker='';clearDrop('approvalFile');clearDrop('aiJsonFile');$('approvalStatus').textContent='';
  $('colStart').value='';$('colEnd').value='';collectionError='';await load();await pollCollection();$('editionSetupStatus').textContent=''}
  catch(err){$('editionSetupStatus').textContent='회차 오류: '+err.message}
 });
@@ -342,6 +342,37 @@ function queueMatch(x){return queueKind==='included'?Boolean(x.include_detail):r
 function sectionSelectOptions(x){return sec.filter(y=>x.source_group==='mfds'?y.startsWith('mfds.'):x.source_group==='industry'?y.startsWith('industry.'):x.source_group==='company'?y.startsWith('company.'):x.source_group==='clinical'?y==='clinical.approval':x.source_group==='treatment'?y==='clinical.treatment':x.source_group==='drug'?y==='drug.approvals':false)}
 let currentPageRows=[];
 function articleTags(x){const ai=hasAi(x),suggested=isSuggested(x),rank=ordered().findIndex(y=>y.id===x.id)+1;const top=Array.isArray(db.top_output_ids)?(db.top_output_ids.includes(x.id)?' · 출력':' · 예비'):'';return '<span class="tag '+(x.include_detail?'selected':'tag-neutral')+'">'+(x.include_detail?'수록':'미수록')+'</span><span class="tag '+(ai?'tag-ai':suggested?'tag-rule':x.source_group==='industry'?'tag-review':'tag-neutral')+'">'+(ai?(suggested?'GPT 추천':'GPT 검토'):suggested?'규칙 추천':x.source_group==='industry'?'추가 검토':'기관 자료')+'</span>'+(x.top_selected?'<span class="tag tag-top">TOP '+rank+esc(top)+'</span>':'')+(x.company_selected||x.source_group==='company'?'<span class="tag tag-rule">회사 소식 '+(companyRows().findIndex(y=>y.id===x.id)+1)+'</span>':'')+(titleNeedsReview(x)?'<span class="tag warn">제목 확인</span>':'')+(qualityMatch(x,'period')?'<span class="tag warn">기간 밖</span>':'');}
+
+function cardState(x){return cardDrafts.get(x.id)||{include:Boolean(x.include_detail),top:Boolean(x.top_selected),exclude:!x.include_detail&&Boolean(x.detail_reviewed)&&!x.top_selected&&!x.company_selected,company:Boolean(x.company_selected)}}
+function cardChecks(x){const locked=db.edition.status==='confirmed',st=cardState(x),dis=locked?' disabled':'',mand=(x.mandatory||locked)?' disabled':'';
+ return '<div class="queue-checks" data-card-checks="'+esc(x.id)+'">'
+ +'<label class="checkline"><input type="checkbox" data-card-check="include" '+(st.include?'checked ':'')+mand+'> 수록</label>'
+ +'<label class="checkline"><input type="checkbox" data-card-check="top" '+(st.top?'checked ':'')+dis+'> TOP 후보</label>'
+ +'<label class="checkline"><input type="checkbox" data-card-check="exclude" '+(st.exclude?'checked ':'')+mand+'> 제외</label>'
+ +(x.source_group==='industry'?'<label class="checkline"><input type="checkbox" data-card-check="company" '+(st.company?'checked ':'')+dis+'> 메디팁 주요 소식</label>':'')
+ +'<span class="queue-check-actions" '+(cardDrafts.has(x.id)?'':'hidden')+'><button type="button" class="primary" data-card-save="1">저장</button><button type="button" data-card-cancel="1">취소</button></span></div>'}
+function onCardCheck(e){const box=e.target.closest('[data-card-check]');if(!box)return false;
+ const wrap=box.closest('[data-card-checks]'),id=wrap.dataset.cardChecks,x=db.items.find(y=>y.id===id);if(!x)return true;
+ const st={...cardState(x)};st[box.dataset.cardCheck]=box.checked;
+ if(box.dataset.cardCheck==='exclude'&&box.checked){st.include=false;st.top=false;st.company=false}
+ else if(box.checked)st.exclude=false;
+ const orig={include:Boolean(x.include_detail),top:Boolean(x.top_selected),exclude:!x.include_detail&&Boolean(x.detail_reviewed)&&!x.top_selected&&!x.company_selected,company:Boolean(x.company_selected)};
+ if(['include','top','exclude','company'].every(k=>st[k]===orig[k]))cardDrafts.delete(id);else cardDrafts.set(id,st);
+ for(const b of wrap.querySelectorAll('[data-card-check]'))b.checked=Boolean(st[b.dataset.cardCheck]);
+ wrap.querySelector('.queue-check-actions').hidden=!cardDrafts.has(id);return true}
+async function onCardAction(e){const btn=e.target.closest('[data-card-save],[data-card-cancel]');if(!btn)return false;
+ const id=btn.closest('[data-card-checks]').dataset.cardChecks,x=db.items.find(y=>y.id===id);if(!x)return true;
+ if(btn.hasAttribute('data-card-cancel')){cardDrafts.delete(id);render();return true}
+ const st=cardDrafts.get(id);if(!st)return true;
+ const changes={},wantInclude=!st.exclude&&st.include;
+ if(st.exclude||wantInclude!==Boolean(x.include_detail))changes.include_detail=wantInclude;
+ if(x.source_group==='industry'){const wantCompany=!st.exclude&&st.company;
+  if(wantCompany!==Boolean(x.company_selected))changes.company_selected=wantCompany}
+ const wantTop=!st.exclude&&st.top;
+ const saved=await act(async()=>{await api('/api/decision',{item_id:x.id,changes});
+  if(wantTop!==Boolean(x.top_selected)){const ids=ordered().map(y=>y.id).filter(y=>y!==x.id);if(wantTop)ids.push(x.id);
+   await api('/api/top-order',{ids})}});
+ if(saved){cardDrafts.delete(id);render();refreshPreview()}return true}
 function renderCardGallery(view){
  const gallery=$('cardGallery'),locked=db.edition.status==='confirmed';gallery.hidden=!cardMode;$('items').hidden=cardMode;
  $('viewModeToggle').textContent=cardMode?'목록 보기':'추천 카드 보기';$('viewModeToggle').setAttribute('aria-pressed',String(cardMode));
@@ -360,15 +391,15 @@ function renderCardGallery(view){
   '<p class="candidate-card-reason">'+esc(hasAi(x)?x.ai_reason||'GPT 분석 근거 없음':x.rule_reason||'추천 근거 없음')+'</p>'+
   '<div class="actions">'+(x.source_group==='industry'?'<label><input type="checkbox" data-card-select="'+esc(x.id)+'" '+(selectedIds.has(x.id)?'checked':'')+(locked?' disabled':'')+'> 일괄 선택</label>':'')+
   '<button type="button" class="primary" data-open-id="'+esc(x.id)+'">상세 검토</button>'+
-  (safeLink?'<a class="button" href="'+esc(safeLink)+'" rel="noopener noreferrer" target="_blank">'+originalLinkLabel(x)+'</a>':'')+'</div></article>';
+  (safeLink?'<a class="button" href="'+esc(safeLink)+'" rel="noopener noreferrer" target="_blank">'+originalLinkLabel(x)+'</a>':'')+'</div>'+cardChecks(x)+'</article>';
 }
 function openCandidate(id){if(detailItemId!==id&&detailDirty&&!confirm('저장하지 않은 편집 내용을 버리고 다른 기사를 열까?'))return;
  detailDirty=false;detailItemId=id;render();$('detailPanel').scrollTop=0;if(window.matchMedia('(max-width: 1060px)').matches)$('closeDetail')?.focus()}
 $('viewModeToggle').addEventListener('click',()=>{cardMode=!cardMode;if(cardMode)cardIndex=pageIndex*PAGE_SIZE;render()});
 $('cardPrev').addEventListener('click',()=>{cardIndex=Math.max(0,cardIndex-1);render()});
 $('cardNext').addEventListener('click',()=>{cardIndex++;render()});
-$('cardGallery').addEventListener('click',e=>{const btn=e.target.closest('[data-open-id]');if(btn)openCandidate(btn.dataset.openId)});
-$('cardGallery').addEventListener('change',e=>{const box=e.target.closest('[data-card-select]');if(!box||box.disabled||db?.edition?.status==='confirmed')return;
+$('cardGallery').addEventListener('click',e=>{if(e.target.closest('[data-card-save],[data-card-cancel]')){onCardAction(e);return}const btn=e.target.closest('[data-open-id]');if(btn)openCandidate(btn.dataset.openId)});
+$('cardGallery').addEventListener('change',e=>{if(onCardCheck(e))return;const box=e.target.closest('[data-card-select]');if(!box||box.disabled||db?.edition?.status==='confirmed')return;
  if(box.checked)selectedIds.add(box.dataset.cardSelect);else selectedIds.delete(box.dataset.cardSelect);render()});
 function showRankQueue(kind){queueKind=kind;selectedIds.clear();pageIndex=0;cardIndex=0;cardMode=false;industryKind='all';institutionalKind='all';for(const id of ['group','reviewGroup','qualityFilter'])$(id).value='all';$('search').value='';}
 function companyRows(){return (db?.items||[]).filter(x=>x.source_group==='company'||x.company_selected).sort((a,b)=>(a.company_rank??999999)-(b.company_rank??999999)||a.id.localeCompare(b.id))}
@@ -439,7 +470,7 @@ function render(){
    return '<article class="queue-row'+(detailItemId===x.id?' active':'')+'" data-id="'+esc(x.id)+'">'+
     '<label class="queue-select" title="'+(locked?'확정 회차 · 읽기 전용':x.source_group!=='industry'?'일괄 편집은 언론기사만 지원':'일괄 작업에 포함')+'"><input type="checkbox" data-queue-check="1" '+(selectedIds.has(x.id)?'checked':'')+(locked||x.source_group!=='industry'?' disabled':'')+' aria-label="기사 선택"></label>'+
     '<button class="queue-open" data-open-id="'+esc(x.id)+'" type="button" title="'+esc(displayTitle(x))+'"><strong class="queue-headline">'+esc(displayTitle(x))+'</strong><small>'+esc(x.published_at||'날짜 확인 필요')+' · '+esc(sourceDisplay(x))+' · 제안 '+esc(proposalLabel)+' / 발행 '+esc(sectionLabel[actual]||actual)+'</small><span class="queue-reason">'+esc(((hasAi(x)?x.ai_reason:x.rule_reason)||'').slice(0,150))+'</span></button>'+
-    '<div class="queue-chips">'+articleTags(x)+'</div></article>'
+    '<div class="queue-chips">'+articleTags(x)+'</div>'+cardChecks(x)+'</article>'
  }).join('')||'<p class="empty-results">조건에 맞는 기사가 없습니다. 다른 탭이나 필터를 확인해 주세요.</p>';
  renderCardGallery(view);
  const pageSelectable=currentPageRows.filter(x=>x.source_group==='industry');
@@ -455,7 +486,7 @@ function render(){
  const chosen=all.filter(x=>selectedIds.has(x.id));
  $('bulkIncludeSelected').setAttribute('aria-pressed',String(chosen.length>0&&chosen.every(x=>x.include_detail)));
  $('bulkExcludeSelected').setAttribute('aria-pressed',String(chosen.length>0&&chosen.every(x=>!x.include_detail)));
- $('top').innerHTML=top.map((x,i)=>'<div class="rankrow"><span>'+esc(displayTitle(x))+' <small>'+ (!outputKnown?'확정 당시 후보':outputIds.has(x.id)?'출력':'예비')+'</small></span><button data-move="-1" data-id="'+esc(x.id)+'" '+(i===0||locked?'disabled':'')+' aria-label="위로 이동">↑</button><button data-move="1" data-id="'+esc(x.id)+'" '+(i===top.length-1||locked?'disabled':'')+' aria-label="아래로 이동">↓</button><button data-remove-top="1" data-id="'+esc(x.id)+'" '+(locked?'disabled':'')+' aria-label="TOP 후보 해제">×</button></div>').join('')||'<p class="status">아직 TOP 후보로 선정된 기사가 없습니다. 기사 상세에서 ‘TOP 후보’를 체크해 주요 기사를 골라 주세요.</p>';
+ $('top').innerHTML=top.map((x,i)=>'<div class="rankrow"><span>'+esc(displayTitle(x))+' <small>'+ (!outputKnown?'확정 당시 후보':outputIds.has(x.id)?'출력':'예비')+'</small></span><button data-move="-1" data-id="'+esc(x.id)+'" '+(i===0||locked?'disabled':'')+' aria-label="위로 이동">↑</button><button data-move="1" data-id="'+esc(x.id)+'" '+(i===top.length-1||locked?'disabled':'')+' aria-label="아래로 이동">↓</button><button data-remove-top="1" data-id="'+esc(x.id)+'" '+(locked?'disabled':'')+' aria-label="TOP 후보 해제">×</button></div>').join('')||'<p class="status">아직 TOP 후보로 선정된 기사가 없습니다. 기사 카드 하단에서 ‘TOP 후보’를 체크해 주요 기사를 골라 주세요.</p>';
  renderFinalCollection();
  renderDetail();updateDashboard();
 }
@@ -467,9 +498,7 @@ function renderDetail(){
   if(asDrawer)target.setAttribute('aria-modal','true');else target.removeAttribute('aria-modal');
   document.body.classList.toggle('drawer-open',asDrawer);
  const draft=detailDirty&&target.dataset.itemId===detailItemId&&$('detailTitle')&&$('detailSummary')?
-       {title:$('detailTitle').value,summary:$('detailSummary').value,section:$('detailSection')?.value,
-        include:$('detailInclude')?.checked,top:$('detailTop')?.checked,exclude:$('detailExclude')?.checked,
-        company:$('detailCompany')?.checked}:null;
+       {title:$('detailTitle').value,summary:$('detailSummary').value,section:$('detailSection')?.value}:null;
  target.dataset.itemId=x?.id||'';
  if(!x){target.innerHTML='<div class="detail-empty"><h3>3. 기사 상세 편집</h3><p>기사를 선택하세요.</p></div>';return;}
  const confirmed=db.edition.status==='confirmed',locked=confirmed?'disabled':'';
@@ -477,7 +506,6 @@ function renderDetail(){
  const attrs=sectionSelectOptions(x).map(key=>'<option value="'+esc(key)+'" '+(key===actual?'selected':'')+'>'+esc(sectionLabel[key]||key)+'</option>').join('');
  const suggestedSummary=hasAi(x)?x.ai_summary||'':null;
  const detailUrl=originalUrl(x);
- const excluded=!x.include_detail&&Boolean(x.detail_reviewed)&&!x.top_selected&&!x.company_selected;
  target.innerHTML='<div class="detail-content"><div class="detail-title"><h3>3. 기사 상세 편집</h3><div class="detail-title-actions"><button id="closeDetail" type="button" aria-label="상세 편집 닫기">닫기</button></div></div>'+
   '<div class="detail-form">'+(confirmed?'<p class="readonly-note">확정된 회차 · 읽기 전용</p>':x.mandatory?'<p class="readonly-note">필수 수록 자료 · 본문 제외 불가</p>':'')+
   '<label class="field" for="detailTitle">발행 제목</label><input id="detailTitle" '+locked+' value="'+esc(displayTitle(x))+'" maxlength="2000">'+
@@ -485,39 +513,20 @@ function renderDetail(){
   '<label class="field" for="detailSummary">요약</label><textarea id="detailSummary" '+locked+' maxlength="2000">'+esc(x.summary_override??x.summary_source??'')+'</textarea>'+
   '<div id="detailSummaryLength" class="small-label"></div>'+(suggestedSummary&&!confirmed?'<div class="actions"><button id="applyAiSummary">GPT 요약을 편집란으로 복사</button></div>':'')+
   '<label class="field" for="detailSection">발행 분야</label><select id="detailSection" '+locked+'>'+attrs+'</select>'+
-  '<div class="detail-checks"><label class="checkline"><input id="detailInclude" type="checkbox" '+(x.include_detail?'checked':'')+(x.mandatory||confirmed?' disabled':'')+'> 수록</label>'+
-  '<label class="checkline"><input id="detailTop" type="checkbox" '+(x.top_selected?'checked ':'')+locked+'> TOP 후보</label>'+
-  '<label class="checkline"><input id="detailExclude" type="checkbox" '+(excluded?'checked ':'')+(x.mandatory||confirmed?' disabled':'')+'> 제외</label>'+
-  (x.source_group==='industry'?'<label class="checkline"><input id="detailCompany" type="checkbox" '+(x.company_selected?'checked ':'')+locked+'> 메디팁 주요 소식</label>':'')+'</div>'+
   '<div class="actions"><button id="saveDetailText" class="primary" '+locked+'>저장</button><button id="cancelDetailEdit" type="button">취소</button></div><p class="muted" id="detailStatus" role="status"></p></div>'+
   '<div class="proposal-box"><p class="small-label">분석 제안 (승인 전)</p><p><strong>추천 그룹:</strong> '+esc(groupLabel(x.rule_group_id))+' · <strong>발행 분야:</strong> '+esc(sectionLabel[proposed]||proposed)+' · <strong>수록 추천:</strong> '+(isSuggested(x)?'추천':'미추천')+'</p><p>'+esc(hasAi(x)?x.ai_reason||'':x.rule_reason||'규칙 추천 없음')+'</p>'+(suggestedSummary?'<p><strong>요약 제안:</strong> '+esc(suggestedSummary)+'</p>':'')+'</div>' +
   '<section class="original-article"><div class="original-heading"><h4>원본 기사</h4>'+safeOriginalLink(x)+'</div>'+(titleNeedsReview(x)?'<p class="notice">제목 추출 확인 필요</p>':'')+(qualityMatch(x,'period')?'<p class="notice">발행일이 회차 수집 기간 밖입니다.</p>':'')+'<p class="source-title">'+esc(displayTitle(x))+'</p><p class="muted">'+esc(x.published_at||'날짜 미확인')+' · '+esc(sourceDisplay(x))+'</p>'+(!confirmed&&x.source_key==='medicaltimes'?'<button id="recheckMetadata" type="button">원문 제목·발행일 재확인</button><p id="recheckStatus" class="status" role="status"></p>':'') + '</section></div>';
  if(draft){$('detailTitle').value=draft.title;$('detailSummary').value=draft.summary;
-  if(draft.section)$('detailSection').value=draft.section;
-  $('detailInclude').checked=Boolean(draft.include);$('detailTop').checked=Boolean(draft.top);
-  $('detailExclude').checked=Boolean(draft.exclude);if($('detailCompany'))$('detailCompany').checked=Boolean(draft.company);}
+  if(draft.section)$('detailSection').value=draft.section;}
  $('detailTitle').addEventListener('input',()=>{detailDirty=true});
  const counter=()=>{const n=$('detailSummary').value.length;$('detailSummaryLength').textContent=n+'/220자'+(n>220?' (권장 초과)':'')};counter();$('detailSummary').addEventListener('input',()=>{detailDirty=true;counter()});
  $('closeDetail').addEventListener('click',()=>{if(detailDirty&&!confirm('저장하지 않은 편집 내용을 닫을까?'))return;const oldId=detailItemId;detailDirty=false;detailItemId=null;render();[...document.querySelectorAll('[data-open-id]')].find(el=>el.dataset.openId===oldId)?.focus()});
- for(const id of ['detailSection','detailInclude','detailTop','detailExclude','detailCompany']){
-  const el=$(id);if(el)el.addEventListener('change',()=>{detailDirty=true;
-   if(id==='detailExclude'&&el.checked){$('detailInclude').checked=false;$('detailTop').checked=false;if($('detailCompany'))$('detailCompany').checked=false;}
-   else if(el.checked)$('detailExclude').checked=false;});}
+ $('detailSection').addEventListener('change',()=>{detailDirty=true});
  $('cancelDetailEdit').addEventListener('click',()=>{detailDirty=false;renderDetail();$('detailStatus').textContent='편집을 취소했습니다.'});
  $('saveDetailText').addEventListener('click',async()=>{
-  const exclude=$('detailExclude').checked;
   const changes={title_override:$('detailTitle').value,summary_override:$('detailSummary').value};
-  const wantInclude=!exclude&&$('detailInclude').checked;
-  if(exclude||wantInclude!==Boolean(x.include_detail))changes.include_detail=wantInclude;
   if($('detailSection').value!==actual||x.section_override)changes.section_override=$('detailSection').value;
-  if($('detailCompany')){const wantCompany=!exclude&&$('detailCompany').checked;
-   if(wantCompany!==Boolean(x.company_selected))changes.company_selected=wantCompany;}
-  const wantTop=!exclude&&$('detailTop').checked;
-  const saved=await act(async()=>{
-   await api('/api/decision',{item_id:x.id,changes});
-   if(wantTop!==Boolean(x.top_selected)){
-    const ids=ordered().map(y=>y.id).filter(id=>id!==x.id);if(wantTop)ids.push(x.id);
-    await api('/api/top-order',{ids});}});
+  const saved=await act(async()=>{await api('/api/decision',{item_id:x.id,changes})});
   if(saved){detailDirty=false;renderDetail();refreshPreview();
    $('detailStatus').textContent='저장 완료 · 수록 목록·미리보기·탭 카운트에 반영됐습니다.'}});
  if(confirmed)return;
@@ -537,8 +546,8 @@ async function bulkSelected(mode,value){
 $('bulkIncludeSelected').addEventListener('click',()=>bulkSelected('set_inclusion',true));
 $('bulkExcludeSelected').addEventListener('click',()=>bulkSelected('set_inclusion',false));
 $('selectVisible').addEventListener('change',e=>{for(const x of currentPageRows.filter(x=>x.source_group==='industry')){if(e.target.checked)selectedIds.add(x.id);else selectedIds.delete(x.id)}render()});
-$('items').addEventListener('change',e=>{if(!e.target.matches('[data-queue-check]')||e.target.disabled||db?.edition?.status==='confirmed')return;const id=e.target.closest('[data-id]').dataset.id;if(e.target.checked)selectedIds.add(id);else selectedIds.delete(id);render()});
-$('items').addEventListener('click',e=>{const btn=e.target.closest('[data-open-id]');if(btn)openCandidate(btn.dataset.openId)});
+$('items').addEventListener('change',e=>{if(onCardCheck(e))return;if(!e.target.matches('[data-queue-check]')||e.target.disabled||db?.edition?.status==='confirmed')return;const id=e.target.closest('[data-id]').dataset.id;if(e.target.checked)selectedIds.add(id);else selectedIds.delete(id);render()});
+$('items').addEventListener('click',e=>{if(e.target.closest('[data-card-save],[data-card-cancel]')){onCardAction(e);return}const btn=e.target.closest('[data-open-id]');if(btn)openCandidate(btn.dataset.openId)});
 $('detailBackdrop').addEventListener('click',()=>$('closeDetail')?.click());
 document.addEventListener('keydown',e=>{
  if($('detailBackdrop').hidden||!window.matchMedia('(max-width: 1060px)').matches)return;

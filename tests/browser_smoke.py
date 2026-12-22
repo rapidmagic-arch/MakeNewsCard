@@ -48,8 +48,8 @@ with sync_playwright() as p:
     assert page.locator('.queue-row').count()==7
     page.locator('.queue-open').first.click()
     count=page.locator('#top .rankrow').count()
-    page.locator('#detailTop').check()
-    page.locator('#saveDetailText').click()
+    page.locator('.queue-row.active [data-card-check="top"]').check()
+    page.locator('.queue-row.active [data-card-save]').click()
     page.wait_for_function("document.querySelectorAll('#top .rankrow').length>0")
     assert page.locator('#top .rankrow').count()==count+1
     assert page.locator('.queue-row.active .tag-top').inner_text()=='TOP 1 · 출력'

@@ -133,10 +133,11 @@ with sync_playwright() as pl:
     assert page.locator('#detailSummary').input_value()=='GPT 제안 요약(승인 전)'
     page.locator('#saveDetailText').click()
     assert page.evaluate("window.__calls.at(-1).path")=='/api/decision'
-    # 상세 편집 시안 구성: 제목·날짜/출처/원문 보기(새 창)·요약·발행 분야·수록/TOP/제외·저장/취소
+    # 상세 편집 시안 구성: 제목·날짜/출처/원문 보기(새 창)·요약·발행 분야·저장/취소 (수록/TOP/제외/메디팁 주요 소식은 카드 하단)
     assert page.locator('#detailTitle').count()==1 and page.locator('#detailSummary').count()==1
     assert page.locator('#detailSection').count()==1
-    assert page.locator('#detailInclude,#detailTop,#detailExclude').count()==3
+    assert page.locator('#detailInclude,#detailTop,#detailExclude,#detailCompany').count()==0
+    assert page.locator('.queue-row.active [data-card-check]').count()==4
     assert page.locator('#saveDetailText,#cancelDetailEdit').count()==2
     meta_link=page.locator('.detail-meta .original-link')
     assert '원문 보기' in meta_link.inner_text() and meta_link.get_attribute('target')=='_blank'
@@ -146,13 +147,13 @@ with sync_playwright() as pl:
     page.locator('#cancelDetailEdit').click()
     assert page.locator('#detailTitle').input_value()==saved_title
     # 상태 지정에 따라 카운트가 따라 바뀌는지 검증: 저장해야 반영되고, TOP은 수록 목록 배지로, 회사 소식은 탭 이동으로.
-    page.locator('#detailTop').check()
+    page.locator('.queue-row.active [data-card-check="top"]').check()
     assert page.locator('.queue-row .tag-top').count()==0  # 저장 전에는 반영되지 않는다
-    page.locator('#saveDetailText').click()
+    page.locator('.queue-row.active [data-card-save]').click()
     page.wait_for_function("document.querySelectorAll('.queue-row .tag-top').length===1")
     assert tab_count('included')==38
-    page.locator('#detailCompany').check()
-    page.locator('#saveDetailText').click()
+    page.locator('.queue-row.active [data-card-check="company"]').check()
+    page.locator('.queue-row.active [data-card-save]').click()
     page.wait_for_function("document.querySelector('[data-queue=company]').textContent.includes('4 회사 소식 1')")
     assert (tab_count('recommended'),tab_count('review'),tab_count('institutional'),tab_count('company'))==(85,85,37,1)
     assert tab_count('recommended')+tab_count('review')+tab_count('institutional')+tab_count('company')==208
