@@ -33,6 +33,14 @@ from meditip.core.ui_assets import read_editor
 from meditip.collect.source_links import resolve_source_link, approval_search_url, SEARCH
 from meditip.library.library import library_page, archived_html
 from meditip.review.groups import init_groups, list_groups, save_group, delete_group, with_groups
+from meditip.core.messages import AI_SOURCE_CHANGED, CONFIRMED_NOT_ACCESSIBLE, CONFIRMED_NOT_FOUND, EDITION_SWITCH_WHILE_WORKING, CONFIRM_CHECK_REQUIRED, CONFIRM_AFTER_JOB, AI_NO_ARTICLES, AI_KEY_MISSING, EDITION_ID_FORMAT, EDITION_ID_PERIOD_LINKED
+
+
+ERROR_TEXT_LIMIT = 200
+
+
+def _error_text(exc, limit=ERROR_TEXT_LIMIT):
+    return type(exc).__name__ + ': ' + str(exc)[:limit]
 
 
 def _dates(start, end):
@@ -102,7 +110,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         result = collect_source(con, spec, start, end, mode, max_records=max_records, edition_id=edition)
                 except Exception as exc:
                     result = {'source': key, 'status': 'failed', 'pages': 0, 'records': 0,
-                              'issues': [type(exc).__name__ + ': ' + str(exc)[:200]]}
+                              'issues': [_error_text(exc)]}
                     with connect(db_path) as con:
                         log_run(con, key, start, end, 'failed', 0, 0, {'mode': mode, 'issues': result['issues']}, edition_id=edition)
                 # IDs are internal provenance, not browser progress logs.
@@ -123,7 +131,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
         except Exception as exc:
             with lock:
                 job['state'] = 'failed'
-                job['error'] = type(exc).__name__ + ': ' + str(exc)[:200]
+                job['error'] = _error_text(exc)
         finally:
             with lock:
                 job['current'] = None
@@ -167,7 +175,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                 successes=sum(x['status']=='success' for x in job['results'])
                 job.update(state='finished' if successes else 'failed',error=None if successes else '모든 승인·허가 자료 조회 실패')
         except Exception as exc:
-            with lock:job.update(state='failed',error=type(exc).__name__+': '+str(exc)[:220])
+            with lock:job.update(state='failed',error=_error_text(exc, 220))
         finally:
             with lock:
                 job['current']=None
@@ -178,14 +186,14 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
             proposal = analyze(payload)
             with connect(db_path) as con:
                 if review_payload(con,edition,[x['id'] for x in payload['items']])['input_sha256'] != payload['input_sha256']:
-                    raise ValueError('AI 분석 중 원본 후보가 바뀌었어. 다시 분석해.')
+                    raise ValueError(AI_SOURCE_CHANGED)
                 import_ai(con, edition, proposal)
             with lock:
                 ai_job.update(state='finished',processed=len(proposal['items']),
                               result_count=len(proposal['items']))
         except Exception as exc:
             with lock:
-                ai_job.update(state='failed',error=f'{type(exc).__name__}: {str(exc)[:230]}')
+                ai_job.update(state='failed',error=_error_text(exc, 230))
         finally:
             with lock:
                 ai_job['finished_at']=datetime.now(timezone.utc).isoformat(timespec='seconds')
@@ -285,7 +293,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                     with connect(db_path) as con:
                         html=archived_html(con,eid)
                     if html is None:
-                        self._json({'error':'확정된 뉴스레터가 없거나 접근할 수 없어.'},404)
+                        self._json({'error':CONFIRMED_NOT_ACCESSIBLE},404)
                     else:
                         filename='newsletter_archive.html' if params.get('download',['0'])[0]=='1' else None
                         if filename:managed.export_file(eid,'confirmed','newsletter',html,'.html')
@@ -356,7 +364,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                     with connect(db_path) as con:
                         row=con.execute('SELECT raw_json FROM edition_confirmations WHERE edition_id=?',(eid,)).fetchone()
                     if not row:
-                        self._json({'error':'확정본이 없어.'},404)
+                        self._json({'error':CONFIRMED_NOT_FOUND},404)
                     else:
                         managed.export_file(eid,'confirmed','snapshot',row['raw_json'],'.json')
                         self._respond(200,row['raw_json'],'application/json; charset=utf-8',
@@ -493,7 +501,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                     if not isinstance(target,str):raise ValueError('Select an edition')
                     with lock:
                         if job['state']=='running' or ai_job['state']=='running':
-                            self._json({'error':'작업 중에는 회차를 전환할 수 없어.'},409)
+                            self._json({'error':EDITION_SWITCH_WHILE_WORKING},409)
                             return
                         with connect(db_path) as con:get_edition(con,target)
                         active['edition']=target
@@ -510,10 +518,10 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                     return
                 if p == '/api/confirm':
                     if obj.get('acknowledged') is not True:
-                        raise ValueError('확정 전 데이터 검토 및 출력 미연결 항목 확인이 필요해.')
+                        raise ValueError(CONFIRM_CHECK_REQUIRED)
                     with lock:
                         if job['state']=='running' or ai_job['state']=='running':
-                            self._json({'error':'수집·AI 분석 종료 후 확정해.'},409)
+                            self._json({'error':CONFIRM_AFTER_JOB},409)
                             return
                         with connect(db_path) as con:
                             result=confirm(con,active['edition'],template_path,
@@ -527,8 +535,8 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         with connect(db_path) as con:
                             require_draft(con,active['edition'])
                             payload=review_payload(con,active['edition'],obj.get('ids'))
-                        if not payload['items']:raise ValueError('AI 분석할 언론기사가 없어.')
-                        if not ai_configured():raise ValueError('OPENAI_API_KEY가 없어. JSON 내보내기·가져오기를 이용해.')
+                        if not payload['items']:raise ValueError(AI_NO_ARTICLES)
+                        if not ai_configured():raise ValueError(AI_KEY_MISSING)
                         ai_job.clear()
                         ai_job.update(state='running',processed=0,total=len(payload['items']),
                                       edition_id=active['edition'],error=None,
@@ -556,12 +564,12 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                             return
                         eid = obj.get('edition_id') or f'edition-{start}-{end}'
                         if not isinstance(eid,str) or not re.fullmatch(r'[0-9A-Za-z_-]{4,72}',eid):
-                            raise ValueError('회차 ID는 영문·숫자·-·_ 4~72자만 가능해.')
+                            raise ValueError(EDITION_ID_FORMAT)
                         with connect(db_path) as con:
                             ensure_edition(con, eid, start, end, title, count)
                             actual=get_edition(con,eid)
                             if (actual['period_start'],actual['period_end'])!=(start,end):
-                                raise ValueError('해당 회차 ID에 이미 다른 기간이 연결되어 있어.')
+                                raise ValueError(EDITION_ID_PERIOD_LINKED)
                             if actual['status']=='draft':
                                 rules = yaml.safe_load(editorial_path.read_text(encoding='utf8'))
                                 prepare(con, eid, with_groups(con,rules))

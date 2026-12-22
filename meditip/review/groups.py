@@ -1,6 +1,7 @@
 """User-managed recommendation keyword groups; newsletter output sections remain fixed."""
 import json
 from uuid import uuid4
+from meditip.core.messages import GROUP_INPUT_INVALID, GROUP_NAME_LENGTH, GROUP_SECTION_CHOICE, GROUP_KEYWORD_COUNT, GROUP_KEYWORD_INVALID, GROUP_RECOMMEND_REQUIRED, GROUP_NOT_FOUND, GROUP_NAME_DUPLICATED, GROUP_ID_INVALID, GROUP_DELETE_NOT_FOUND
 
 SECTIONS = ('industry.policy', 'industry.market', 'industry.global', 'industry.rnd')
 LABELS = {'industry.policy':'정책', 'industry.market':'시장',
@@ -34,21 +35,21 @@ def list_groups(con):
 
 
 def save_group(con, data):
-    if not isinstance(data,dict):raise ValueError('그룹 입력을 확인해.')
+    if not isinstance(data,dict):raise ValueError(GROUP_INPUT_INVALID)
     label=data.get('label');section=data.get('target_section');keywords=data.get('keywords');recommend=data.get('recommend')
-    if not isinstance(label,str) or not 1<=len(label.strip())<=40:raise ValueError('그룹명은 1~40자로 입력해.')
+    if not isinstance(label,str) or not 1<=len(label.strip())<=40:raise ValueError(GROUP_NAME_LENGTH)
     label=label.strip()
-    if section not in SECTIONS:raise ValueError('출력 분야는 정책·시장·글로벌·연구개발 중에서 선택해.')
+    if section not in SECTIONS:raise ValueError(GROUP_SECTION_CHOICE)
     if not isinstance(keywords,list) or not 1<=len(keywords)<=30 or not all(isinstance(k,str) for k in keywords):
-        raise ValueError('키워드는 1~30개 입력해.')
+        raise ValueError(GROUP_KEYWORD_COUNT)
     norm=list(dict.fromkeys(k.strip() for k in keywords if k.strip()))
-    if not norm or any(len(k)>60 for k in norm):raise ValueError('빈 키워드 또는 60자 초과 키워드를 확인해.')
-    if not isinstance(recommend,bool):raise ValueError('수록 추천 여부를 지정해.')
+    if not norm or any(len(k)>60 for k in norm):raise ValueError(GROUP_KEYWORD_INVALID)
+    if not isinstance(recommend,bool):raise ValueError(GROUP_RECOMMEND_REQUIRED)
     group_id=data.get('id')
     if group_id is not None and (not isinstance(group_id,str) or not con.execute('SELECT 1 FROM review_groups WHERE id=?',(group_id,)).fetchone()):
-        raise ValueError('변경 대상 그룹이 없어.')
+        raise ValueError(GROUP_NOT_FOUND)
     if con.execute('SELECT 1 FROM review_groups WHERE label=? AND id<>?',(label,group_id or '')).fetchone():
-        raise ValueError('같은 이름의 그룹이 이미 있어.')
+        raise ValueError(GROUP_NAME_DUPLICATED)
     group_id=group_id or 'custom-'+uuid4().hex[:16]
     con.execute('''INSERT INTO review_groups(id,label,target_section,keywords_json,recommend)
                    VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET label=excluded.label,
@@ -60,9 +61,9 @@ def save_group(con, data):
 
 
 def delete_group(con,group_id):
-    if not isinstance(group_id,str):raise ValueError('그룹 ID가 올바르지 않아.')
+    if not isinstance(group_id,str):raise ValueError(GROUP_ID_INVALID)
     deleted=con.execute('DELETE FROM review_groups WHERE id=?',(group_id,)).rowcount
-    if deleted!=1:raise ValueError('삭제할 그룹이 없어.')
+    if deleted!=1:raise ValueError(GROUP_DELETE_NOT_FOUND)
     con.commit()
 
 

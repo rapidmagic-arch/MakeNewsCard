@@ -4,6 +4,7 @@ import json
 import re
 from datetime import date, datetime, timezone
 from meditip.core.db import edition_rows, get_edition
+from meditip.core.messages import ISSUE_NUMBER_FORMAT, CONFIRMED_EDITION_LOCKED, CONFIRMER_NAME_REQUIRED, ISSUE_NUMBER_IN_USE, EMPTY_EDITION_CANNOT_CONFIRM, NO_SELECTED_ARTICLE
 
 
 def week_label(start, end):
@@ -18,10 +19,10 @@ def week_label(start, end):
 def normalize_issue_number(value):
     """호수 정규화: 앞뒤 공백 제거, 연속 공백은 하나로. 내부 공백은 허용한다."""
     if not isinstance(value, str):
-        raise ValueError('회차 번호는 1~30자의 문자·숫자·공백·-·_만 사용할 수 있어.')
+        raise ValueError(ISSUE_NUMBER_FORMAT)
     normalized = ' '.join(value.split())
     if len(normalized) > 30 or not re.fullmatch(r'[0-9A-Za-z가-힣_-]+(?: [0-9A-Za-z가-힣_-]+)*', normalized):
-        raise ValueError('회차 번호는 1~30자의 문자·숫자·공백·-·_만 사용할 수 있어.')
+        raise ValueError(ISSUE_NUMBER_FORMAT)
     return normalized
 
 
@@ -35,7 +36,7 @@ def issue_number_in_use(con, issue_number, edition_id):
 def require_draft(con, edition_id):
     edition = get_edition(con, edition_id)
     if edition['status'] != 'draft':
-        raise ValueError('확정된 회차는 수정할 수 없어. 확정본을 보존하고 새 회차에서 작업해.')
+        raise ValueError(CONFIRMED_EDITION_LOCKED)
     return edition
 
 
@@ -57,7 +58,7 @@ def confirm(con, edition_id, template_path, confirmed_by, issue_number=None, pub
     from meditip.preview.preview import render, top_output_rows
     ed = require_draft(con, edition_id)
     if not isinstance(confirmed_by, str) or not 1 <= len(confirmed_by.strip()) <= 80:
-        raise ValueError('확정 담당자 이름을 입력해.')
+        raise ValueError(CONFIRMER_NAME_REQUIRED)
     if publication_date is None:publication_date=ed.get('publication_date')
     elif publication_date=='':publication_date=None
     if publication_date is not None and (not isinstance(publication_date,str) or date.fromisoformat(publication_date).isoformat()!=publication_date):
@@ -65,13 +66,13 @@ def confirm(con, edition_id, template_path, confirmed_by, issue_number=None, pub
     if issue_number is not None:
         issue_number=normalize_issue_number(issue_number)
         if issue_number_in_use(con,issue_number,edition_id):
-            raise ValueError('다른 회차에 사용 중인 회차 번호야.')
+            raise ValueError(ISSUE_NUMBER_IN_USE)
     from meditip.edit.edit import company_output_rows
     rows=edition_rows(con,edition_id)
     if not rows:
-        raise ValueError('기사가 없는 회차는 확정할 수 없어.')
+        raise ValueError(EMPTY_EDITION_CANNOT_CONFIRM)
     if not any(x['include_detail'] for x in rows) and not company_output_rows(rows) and not top_output_rows(rows, ed['top_target']):
-        raise ValueError('수록하거나 주요 뉴스로 선정된 기사가 없어 확정할 수 없어.')
+        raise ValueError(NO_SELECTED_ARTICLE)
     when=datetime.now(timezone.utc).isoformat(timespec='seconds')
     try:
         con.execute('BEGIN IMMEDIATE')

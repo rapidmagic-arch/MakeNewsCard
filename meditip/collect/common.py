@@ -15,6 +15,12 @@ UA='MeditipNewsletterMVP/0.1 (public metadata; manual newsletter review)'
 DATE_RE=re.compile(r'(?<!\d)((?:20\d\d)[.\-/](?:0?[1-9]|1[0-2])[.\-/](?:0?[1-9]|[12]\d|3[01]))(?!\d)')
 MAX_RECORDS_PER_SOURCE=60
 MAX_SCAN_PAGES=50
+MAX_RECORDS_LIMIT=500
+CONNECT_TIMEOUT_SECONDS=5
+READ_TIMEOUT_SECONDS=15
+FIRST_PAGE_READ_TIMEOUT_SECONDS=40
+MAX_RESPONSE_BYTES=8_000_000
+ERROR_TEXT_LIMIT=260
 ARTICLE_RE=re.compile(r'(?:/brd/m_\d+/view\.do\?[^#]*seq=\d+|articleView\.html\?idxno=\d+|NewsView\.html\?ID=\d+|mode=view[^#]*nid=\d+|/user/news/\d+)',re.I)
 
 
@@ -85,16 +91,16 @@ def norm_date(text):
 def read_timeout_for(key,page):
     # 메디칼타임즈는 오랜만에 접속하면 첫 응답이 매우 느려 첫 페이지만
     # 읽기 제한을 40초로 늘린다. 이후 페이지와 다른 수집원은 15초 유지.
-    return 40 if key=='medicaltimes' and page==1 else 15
+    return FIRST_PAGE_READ_TIMEOUT_SECONDS if key=='medicaltimes' and page==1 else READ_TIMEOUT_SECONDS
 
 
-def get(session,url,allowed_domain,read_timeout=15):
+def get(session,url,allowed_domain,read_timeout=READ_TIMEOUT_SECONDS):
     p=urlparse(url)
     if p.scheme!='https' or p.hostname!=allowed_domain:raise ValueError('Unapproved source domain')
-    res=session.get(url,timeout=(5,read_timeout),headers={'User-Agent':UA,'Accept-Encoding':'gzip, deflate'},allow_redirects=True)
+    res=session.get(url,timeout=(CONNECT_TIMEOUT_SECONDS,read_timeout),headers={'User-Agent':UA,'Accept-Encoding':'gzip, deflate'},allow_redirects=True)
     res.raise_for_status()
     if urlparse(res.url).hostname!=allowed_domain: raise ValueError('Redirect crossed source domain')
-    if len(res.content)>8_000_000:raise ValueError('Response too large')
+    if len(res.content)>MAX_RESPONSE_BYTES:raise ValueError('Response too large')
     return res
 
 

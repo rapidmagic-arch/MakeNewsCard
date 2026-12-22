@@ -7,6 +7,7 @@ import json
 import os
 import requests
 from meditip.core.db import edition_rows, get_edition
+from meditip.core.messages import AI_KEY_NOT_SET, AI_QUESTION_LENGTH, AI_QUESTION_ARTICLES
 
 API_URL='https://api.openai.com/v1/responses'
 SCHEMA={
@@ -60,7 +61,7 @@ def _response_text(obj):
 
 def _call_api(messages, schema=None, model=None):
     key=os.getenv('OPENAI_API_KEY')
-    if not key:raise ValueError('OPENAI_API_KEY가 설정되지 않았어. JSON 수동 분석 방식을 이용해.')
+    if not key:raise ValueError(AI_KEY_NOT_SET)
     model=model or os.getenv('OPENAI_MODEL','gpt-4.1-mini')
     data={'model':model,'input':messages,'store':False,'max_output_tokens':4500}
     if schema is not None:
@@ -103,9 +104,9 @@ def analyze(payload,model=None):
 
 def ask(con,edition_id,question,ids,model=None):
     if not isinstance(question,str) or not 1<=len(question.strip())<=500:
-        raise ValueError('질문은 1~500자로 입력해.')
+        raise ValueError(AI_QUESTION_LENGTH)
     if not isinstance(ids,list) or not 1<=len(ids)<=10:
-        raise ValueError('질문할 기사 1~10건을 선택해.')
+        raise ValueError(AI_QUESTION_ARTICLES)
     payload=review_payload(con,edition_id,ids)
     prompt=('아래 후보 원본 메타데이터만을 근거로 질문에 답하라. 원문을 확인했다고 주장하지 말고, '
             '편집 제안만 설명하라. 데이터 수정 명령은 실행하지 않는다.\n'

@@ -5,6 +5,7 @@ Do not use JavaScript, externally loaded CSS, flexbox or CSS grid in email HTML.
 from html import escape
 from urllib.parse import urlsplit
 from meditip.collect.source_links import resolve_source_link, approval_search_url
+from meditip.core.messages import UNSUPPORTED_TEMPLATE
 
 TEMPLATES = {
     'classic': '뉴스카드 양식 v01',
@@ -15,7 +16,7 @@ DEFAULT_TEMPLATE = 'classic'
 
 def validate_template_id(template_id):
     if not isinstance(template_id, str) or template_id not in TEMPLATES:
-        raise ValueError('지원하지 않는 뉴스레터 템플릿이야.')
+        raise ValueError(UNSUPPORTED_TEMPLATE)
     return template_id
 
 

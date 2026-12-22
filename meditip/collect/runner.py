@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 from meditip.collect.common import (ARTICLE_RE, DATE_RE, MAX_RECORDS_PER_SOURCE,
+    ERROR_TEXT_LIMIT, MAX_RECORDS_LIMIT,
     MAX_SCAN_PAGES, PAGINATION_LABELS, PARSE_LABELS, SOURCE_PROFILES, UA,
     _known_list_url, _linked_title, _listed_date, _list_current_page,
     _list_form_url, _page_param, _page_query_url, _pagination_extra_params,
@@ -62,8 +63,8 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
     max_records newest in-range records per source. Approval sources use a
     separate official-total path and are not capped here.
     """
-    if isinstance(max_records,bool) or not isinstance(max_records,int) or not 1<=max_records<=500:
-        raise ValueError('max_records must be 1..500')
+    if isinstance(max_records,bool) or not isinstance(max_records,int) or not 1<=max_records<=MAX_RECORDS_LIMIT:
+        raise ValueError(f'max_records must be 1..{MAX_RECORDS_LIMIT}')
     session=session or requests.Session()
     key=spec['key'];grp=spec['group']
     domain=urlparse(spec['url']).hostname
@@ -190,7 +191,7 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
         if undated:issues.append(f'{undated} entries have no reliably parsed date; date coverage needs review')
     except Exception as exc:
         label='조회 실패: ' if key=='medicaltimes' and pages==0 else ''
-        issues.append(label+type(exc).__name__+': '+str(exc)[:260]);status='failed' if pages==0 else 'partial'
+        issues.append(label+type(exc).__name__+': '+str(exc)[:ERROR_TEXT_LIMIT]);status='failed' if pages==0 else 'partial'
     # Preserve usable earlier pages even if a subsequent page or cross-check fails.
     stats={'new':0,'unchanged':0,'changed':0}
     item_ids=[save_item(con,item,stats=stats) for item in records]

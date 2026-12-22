@@ -1,6 +1,7 @@
 """편집: 수록·TOP 결정 저장과 회사 소식 등록·순서."""
 import json
 from meditip.core.db import edition_rows, get_edition, save_item
+from meditip.core.messages import REQUIRED_ITEM_CANNOT_EXCLUDE
 
 
 def update_decision(con,edition_id,item_id,changes):
@@ -15,7 +16,7 @@ def update_decision(con,edition_id,item_id,changes):
     if 'company_selected' in changes and (row['source_group']!='industry' or not isinstance(changes['company_selected'],bool)):
         raise ValueError('Only industry articles may be selected for company news')
     if row['mandatory'] and changes.get('include_detail') is False:
-        raise ValueError('필수 수록으로 확인된 자료는 제외할 수 없어.')
+        raise ValueError(REQUIRED_ITEM_CANNOT_EXCLUDE)
     if changes.get('section_override') is not None:
         section=str(changes['section_override'])
         permitted={'mfds':'mfds.','industry':'industry.','company':'company.',
