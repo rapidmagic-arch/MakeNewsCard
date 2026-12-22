@@ -41,8 +41,8 @@ def test_csv_preview_import_and_archive(database):
     from meditip.settings.recipients import (
         archive_recipient,
         import_csv,
-        list_recipients,
         preview_csv,
+        recipient_page,
     )
 
     raw = "email,name,company\nAlpha@example.org,김민,샘플\nalpha@example.org,중복,샘플\nwrong,오류,\n".encode(
@@ -56,17 +56,17 @@ def test_csv_preview_import_and_archive(database):
             "invalid": 1,
             "archived": 0,
         }
-        assert list_recipients(con) == []
+        assert recipient_page(con, {})["recipients"] == []
         assert (
             import_csv(con, base64.b64encode(raw).decode(), preview["fingerprint"])[
                 "added"
             ]
             == 1
         )
-        recipient = list_recipients(con)[0]
+        recipient = recipient_page(con, {})["recipients"][0]
         assert recipient["name"] == "김민"
         archive_recipient(con, recipient["id"])
-        assert list_recipients(con)[0]["active"] == 0
+        assert recipient_page(con, {})["recipients"][0]["active"] == 0
         again = preview_csv(con, base64.b64encode(raw).decode())
         assert again["counts"]["archived"] == 1
         assert (
@@ -75,14 +75,14 @@ def test_csv_preview_import_and_archive(database):
             ]
             == 0
         )
-        assert not list_recipients(con)[0]["active"]
+        assert not recipient_page(con, {})["recipients"][0]["active"]
 
 
 def test_individual_recipient_validation_and_stale_import(database):
     from meditip.settings.recipients import (
         import_csv,
-        list_recipients,
         preview_csv,
+        recipient_page,
         save_recipient,
     )
 
@@ -97,7 +97,7 @@ def test_individual_recipient_validation_and_stale_import(database):
         with pytest.raises(MessageError):
             import_csv(con, raw, preview["fingerprint"])
         save_recipient(con, {"id": row["id"], "email": "a@example.org", "name": "new"})
-        assert list_recipients(con)[0]["name"] == "new"
+        assert recipient_page(con, {})["recipients"][0]["name"] == "new"
 
 
 def setup_config(monkeypatch):
@@ -121,7 +121,7 @@ def prepare_edition(database):
 
 
 def test_confirmed_preview_and_frozen_body(database, tmp_path, monkeypatch):
-    from meditip.settings.mail_delivery import history, preview_mail, send_mail
+    from meditip.settings.mail_delivery import history_page, preview_mail, send_mail
     from meditip.settings.publication_settings import save_branding
 
     setup_config(monkeypatch)
@@ -181,8 +181,8 @@ def test_confirmed_preview_and_frozen_body(database, tmp_path, monkeypatch):
     assert calls[0]["body"] == preview["body"]
     assert "return_url" not in calls[0] and not calls[0].get("return_url_yn")
     with connect(database) as con:
-        assert history(con)[0]["status"] == "accepted"
-        assert "fake-secret" not in json.dumps(history(con))
+        assert history_page(con, {})["history"][0]["status"] == "accepted"
+        assert "fake-secret" not in json.dumps(history_page(con, {})["history"])
         with pytest.raises(MessageError):
             preview_mail(con, tmp_path, "local-token", obj)
     with pytest.raises(MessageError):
@@ -197,7 +197,7 @@ def test_confirmed_preview_and_frozen_body(database, tmp_path, monkeypatch):
 
 
 def test_timeout_not_retried_and_stale_preview(database, tmp_path, monkeypatch):
-    from meditip.settings.mail_delivery import history, preview_mail, send_mail
+    from meditip.settings.mail_delivery import history_page, preview_mail, send_mail
 
     setup_config(monkeypatch)
     rid = prepare_edition(database)
@@ -235,13 +235,13 @@ def test_timeout_not_retried_and_stale_preview(database, tmp_path, monkeypatch):
     )
     assert result["status"] == "unknown"
     with connect(database) as con:
-        assert history(con)[0]["status"] == "unknown"
+        assert history_page(con, {})["history"][0]["status"] == "unknown"
         with pytest.raises(MessageError):
             preview_mail(con, tmp_path, "token", obj)
 
 
 def test_test_send_partial_and_rejected(database, tmp_path, monkeypatch):
-    from meditip.settings.mail_delivery import history, preview_mail, send_mail
+    from meditip.settings.mail_delivery import history_page, preview_mail, send_mail
 
     setup_config(monkeypatch)
     obj = {"mode": "test", "email": "test@example.org"}
@@ -270,7 +270,7 @@ def test_test_send_partial_and_rejected(database, tmp_path, monkeypatch):
     )
     assert result["status"] == "rejected" and result["provider_status"] == "205"
     with connect(database) as con:
-        assert {r["mode"] for r in history(con)} == {"test"}
+        assert {r["mode"] for r in history_page(con, {})["history"]} == {"test"}
 
 
 def test_transport_uses_fixed_endpoint_and_no_redirect(monkeypatch):
@@ -298,7 +298,7 @@ def test_transport_uses_fixed_endpoint_and_no_redirect(monkeypatch):
 def test_provider_status_only_response_without_return_url(
     database, tmp_path, monkeypatch
 ):
-    from meditip.settings.mail_delivery import history, preview_mail, send_mail
+    from meditip.settings.mail_delivery import history_page, preview_mail, send_mail
 
     setup_config(monkeypatch)
     obj = {"mode": "test", "email": "test@example.org"}
@@ -313,7 +313,7 @@ def test_provider_status_only_response_without_return_url(
     )
     assert result["status"] == "accepted" and result["mail_id"] is None
     with connect(database) as con:
-        assert history(con)[0]["status"] == "accepted"
+        assert history_page(con, {})["history"][0]["status"] == "accepted"
         second = preview_mail(con, tmp_path, "token", obj)
     result = send_mail(
         database,

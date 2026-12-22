@@ -19,6 +19,7 @@ with (
     page.goto(request.base, wait_until="load")
     page.locator('[data-view="settings"]').click()
     page.locator('[data-settings-tab="recipients"]').click()
+    page.locator("#recipientAddRow").click()
     page.locator("#recipientEmail").fill("individual@example.org")
     page.locator("#recipientName").fill("샘플 담당자")
     page.locator("#recipientCompany").fill("샘플 회사")

@@ -11,6 +11,7 @@ import requests
 from meditip.core.db import connect, utcnow
 from meditip.core.messages import MessageError, message
 from meditip.preview.mail_templates import render_directsend
+from meditip.settings.paging import page_info, page_options
 from meditip.settings.publication_settings import _directsend_values
 from meditip.settings.recipients import MAX_RECIPIENTS, normalize_email
 
@@ -290,23 +291,64 @@ def send_mail(db_path, workspace, local_token, obj, *, transport=None):
     }
 
 
-def history(con):
+def history_page(con, obj):
+    page, size, term = page_options(obj)
+    if "request_id" in obj:
+        request_id = obj["request_id"]
+        if type(request_id) is not int or request_id <= 0:
+            raise MessageError("MAIL_PAGE_INVALID")
+        total = con.execute(
+            "SELECT count(*) FROM mail_targets WHERE request_id=?", (request_id,)
+        ).fetchone()[0]
+        meta = page_info(total, page, size)
+        rows = con.execute(
+            "SELECT email,name,company FROM mail_targets WHERE request_id=? ORDER BY email_key LIMIT ? OFFSET ?",
+            (request_id, size, (meta["page"] - 1) * size),
+        )
+        return {**meta, "recipients": [dict(row) for row in rows]}
+    status = obj.get("status", "all")
+    if status not in (
+        "all",
+        "accepted",
+        "accepted_with_warning",
+        "rejected",
+        "unknown",
+    ):
+        raise MessageError("MAIL_PAGE_INVALID")
+    source = " FROM mail_requests r LEFT JOIN editions e ON e.id=r.edition_id"
+    where = []
+    params = []
+    if status == "unknown":
+        where.append("r.status IN ('unknown','submitting')")
+    elif status != "all":
+        where.append("r.status=?")
+        params.append(status)
+    if term:
+        where.append("""(instr(lower(r.id || ' ' || r.subject || ' ' || coalesce(r.edition_id,'') || ' ' ||
+            coalesce(e.issue_number,'') || ' ' || coalesce(e.title,'') || ' ' || coalesce(r.mail_id,'') || ' ' ||
+            coalesce(r.provider_status,'')), ?) > 0 OR EXISTS (
+            SELECT 1 FROM mail_targets t WHERE t.request_id=r.id AND
+            instr(lower(t.email || ' ' || t.name || ' ' || t.company), ?) > 0))""")
+        params.extend((term, term))
+    clause = " WHERE " + " AND ".join(where) if where else ""
+    total = con.execute("SELECT count(*)" + source + clause, params).fetchone()[0]
+    meta = page_info(total, page, size)
     rows = con.execute(
         "SELECT r.id,r.mode,r.edition_id,e.issue_number,e.title AS edition_title,r.subject,r.sender,"
-        "r.sender_name,r.status,r.mail_id,r.provider_status,r.provider_sendtime,r.created_at,r.finished_at "
-        "FROM mail_requests r LEFT JOIN editions e ON e.id=r.edition_id ORDER BY r.id DESC LIMIT 200"
+        "r.sender_name,r.status,r.mail_id,r.provider_status,r.provider_sendtime,r.created_at,r.finished_at,"
+        "(SELECT count(*) FROM mail_targets t WHERE t.request_id=r.id) recipient_count"
+        + source
+        + clause
+        + " ORDER BY r.id DESC LIMIT ? OFFSET ?",
+        (*params, size, (meta["page"] - 1) * size),
     )
-    return [
-        {
-            **dict(row),
-            "status": "unknown" if row["status"] == "submitting" else row["status"],
-            "recipients": [
-                dict(target)
-                for target in con.execute(
-                    "SELECT email,name,company FROM mail_targets WHERE request_id=? ORDER BY email_key",
-                    (row["id"],),
-                )
-            ],
-        }
-        for row in rows
-    ]
+    return {
+        **meta,
+        "history": [
+            {
+                **dict(row),
+                "status": "unknown" if row["status"] == "submitting" else row["status"],
+            }
+            for row in rows
+        ],
+    }

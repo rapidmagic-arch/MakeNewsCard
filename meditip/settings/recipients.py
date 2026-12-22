@@ -10,6 +10,7 @@ import re
 
 from meditip.core.db import utcnow
 from meditip.core.messages import MessageError
+from meditip.settings.paging import page_info, page_options
 
 MAX_CSV_BYTES = 500_000
 MAX_RECIPIENTS = 2_000
@@ -57,14 +58,57 @@ def recipient_fields(obj):
     return result
 
 
-def list_recipients(con):
-    return [
-        dict(row)
-        for row in con.execute(
-            "SELECT id,email,name,company,active,updated_at FROM mail_recipients "
-            "ORDER BY active DESC,email_key"
-        )
-    ]
+def recipient_page(con, obj):
+    page, size, term = page_options(obj)
+    status = obj.get("status", "all")
+    if status not in ("all", "active", "archived"):
+        raise MessageError("MAIL_PAGE_INVALID")
+    ids_only = obj.get("ids_only") is True
+    if ids_only:
+        status = "active"
+    where = []
+    params = []
+    if status != "all":
+        where.append("active=?")
+        params.append(int(status == "active"))
+    if term:
+        where.append("instr(lower(email || ' ' || name || ' ' || company), ?) > 0")
+        params.append(term)
+    clause = " WHERE " + " AND ".join(where) if where else ""
+    total = con.execute(
+        "SELECT count(*) FROM mail_recipients" + clause, params
+    ).fetchone()[0]
+    if ids_only:
+        if total > MAX_RECIPIENTS:
+            raise MessageError("MAIL_SELECTION_LIMIT")
+        return {
+            "total": total,
+            "ids": [
+                r[0]
+                for r in con.execute(
+                    "SELECT id FROM mail_recipients"
+                    + clause
+                    + " ORDER BY email_key,id",
+                    params,
+                )
+            ],
+        }
+    counts = con.execute(
+        "SELECT count(*) n,coalesce(sum(active),0) active FROM mail_recipients"
+    ).fetchone()
+    meta = page_info(total, page, size)
+    rows = con.execute(
+        "SELECT id,email,name,company,active,updated_at FROM mail_recipients"
+        + clause
+        + " ORDER BY active DESC,email_key,id LIMIT ? OFFSET ?",
+        (*params, size, (meta["page"] - 1) * size),
+    )
+    return {
+        **meta,
+        "active_count": counts["active"],
+        "archived_count": counts["n"] - counts["active"],
+        "recipients": [dict(row) for row in rows],
+    }
 
 
 def _find_recipient(con, rid):

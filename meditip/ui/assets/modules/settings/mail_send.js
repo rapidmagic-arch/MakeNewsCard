@@ -1,5 +1,11 @@
 /* Explicit test/newsletter preview, send confirmation and local submission history. */
 let submittedMail = [];
+let mailHistoryPage = null;
+let historySeq = 0;
+let targetPage = null;
+let targetSeq = 0;
+let mailSelectedIds = new Set();
+let mailSelectionVersion = 0;
 let mailDraft = null;
 let mailPreview = null;
 let mailBusy = false;
@@ -22,43 +28,60 @@ function mailLocalTime(value) {
 }
 
 function renderMailHistory() {
-  const term = $('mailHistorySearch').value.trim().toLowerCase();
-  const filter = $('mailHistoryFilter').value;
-  const rows = submittedMail.filter(row => (filter === 'all' || row.status === filter) &&
-    [row.id, row.subject, row.edition_id, row.issue_number, row.edition_title, row.mail_id, row.provider_status].join(' ').toLowerCase().includes(term));
+  if (!mailHistoryPage) return;
+  const rows = submittedMail;
+  renderMailPager($('mailHistoryPager'), mailHistoryPage, loadMailHistory);
   $('mailHistoryRows').innerHTML = rows.map(row => {
     const classification = row.status === 'accepted' ? 'ok' : row.status === 'unknown' || row.status === 'accepted_with_warning' ? 'warn' : 'muted';
-    const targets = row.recipients.map(target => '<li>' + esc(target.email) + (target.name ? ' · ' + esc(target.name) : '') +
-      (target.company ? ' · ' + esc(target.company) : '') + '</li>').join('');
     const editionLabel = row.issue_number ? uiText("UI_LIBRARY_001") + row.issue_number + uiText("UI_LIBRARY_015") :
       (row.edition_title || row.edition_id || '-');
     return '<tr><td>' + esc(mailLocalTime(row.created_at)) + '<small>' + uiText("MAIL_LOCAL_ID") + ' #' + row.id + '</small></td><td>' + esc(editionLabel) +
       '</td><td>' + esc(row.subject) + '</td><td>' + uiText(row.mode === 'test' ? "MAIL_TEST" : "MAIL_NEWSLETTER") +
-      '</td><td class="mail-number">' + row.recipients.length + '</td><td><span class="mail-badge ' + classification + '">' +
+      '</td><td class="mail-number">' + row.recipient_count + '</td><td><span class="mail-badge ' + classification + '">' +
       uiText(mailStatusLabels[row.status] || "MAIL_UNKNOWN") + '</span><small>' + uiText("MAIL_DELIVERY_UNCHECKED") +
-      '</small></td><td>' + esc(row.mail_id || uiText("MAIL_ID_NOT_RETURNED")) + '</td><td><details><summary>' + uiText("MAIL_DETAILS") +
+      '</small></td><td>' + esc(row.mail_id || uiText("MAIL_ID_NOT_RETURNED")) + '</td><td><details data-mail-request="' + row.id + '"><summary>' + uiText("MAIL_DETAILS") +
       '</summary><small>' + uiText("MAIL_HISTORY_PROVIDER_CODE") + ': ' + esc(row.provider_status || '-') + '</small><small>' +
-      uiText("MAIL_HISTORY_SENDER") + ': ' + esc(row.sender) + '</small><ul class="mail-target-list">' + targets +
-      '</ul></details></td></tr>';
+      uiText("MAIL_HISTORY_SENDER") + ': ' + esc(row.sender) + '</small><ul class="mail-target-list"></ul><div class="mail-pager mail-detail-pager"></div></details></td></tr>';
   }).join('') || '<tr><td colspan="8" class="mail-empty">' + uiText("MAIL_HISTORY_EMPTY") + '</td></tr>';
-  $('mailHistoryStatus').textContent = rows.length + ' / ' + submittedMail.length;
+  $('mailHistoryStatus').textContent = '';
 }
 
-async function loadMailHistory() {
+async function loadMailHistory(page=1, size=mailHistoryPage?.page_size || MAIL_PAGE_SIZE) {
+  if (typeof page !== 'number') page = mailHistoryPage?.page || 1;
+  const seq = ++historySeq;
   try {
-    const result = await api('/api/mail/history', {});
+    const result = await api('/api/mail/history', {page, page_size:size,
+      search:$('mailHistorySearch').value, status:$('mailHistoryFilter').value});
+    if (seq !== historySeq) return;
+    mailHistoryPage = result;
     submittedMail = result.history || [];
     renderMailHistory();
   } catch (err) {
-    $('mailHistoryStatus').textContent = err.message;
+    if (seq === historySeq) $('mailHistoryStatus').textContent = err.message;
   }
 }
 $('mailHistoryRefresh').addEventListener('click', loadMailHistory);
-$('mailHistorySearch').addEventListener('input', renderMailHistory);
-$('mailHistoryFilter').addEventListener('change', renderMailHistory);
+$('mailHistorySearch').addEventListener('input', mailQueryDebounce(() => loadMailHistory(1)));
+$('mailHistoryFilter').addEventListener('change', () => loadMailHistory(1));
+async function loadMailHistoryTargets(detail, page=1, size=MAIL_PAGE_SIZE) {
+  const list = detail.querySelector('.mail-target-list');
+  list.textContent = uiText("MAIL_FETCHING");
+  try {
+    const result = await api('/api/mail/history', {request_id:Number(detail.dataset.mailRequest),page,page_size:size});
+    if (!detail.isConnected || !detail.open) return;
+    list.innerHTML = result.recipients.map(target => '<li>' + esc(target.email) +
+      (target.name ? ' · ' + esc(target.name) : '') + (target.company ? ' · ' + esc(target.company) : '') + '</li>').join('');
+    renderMailPager(detail.querySelector('.mail-detail-pager'), result, (p,s) => loadMailHistoryTargets(detail,p,s));
+    detail.dataset.loaded = 'true';
+  } catch (err) { list.textContent = err.message; }
+}
+$('mailHistoryRows').addEventListener('toggle', event => {
+  const detail=event.target;
+  if (detail.matches('details[data-mail-request]') && detail.open && !detail.dataset.loaded) loadMailHistoryTargets(detail);
+}, true);
 
 function selectedMailTargets() {
-  return Array.from($('mailTargetRows').querySelectorAll('input[type=checkbox]:checked')).map(input => Number(input.value));
+  return Array.from(mailSelectedIds);
 }
 function updateMailSelected() {
   const count = selectedMailTargets().length;
@@ -80,6 +103,13 @@ function resetMailDialog() {
   $('mailReviewBody').srcdoc = '';
   $('mailReviewTargets').textContent = '';
   $('mailTargetRows').innerHTML = '';
+  $('mailTargetPager').replaceChildren();
+  $('mailReviewPager').replaceChildren();
+  $('mailTargetSearch').value = '';
+  mailSelectedIds.clear();
+  mailSelectionVersion++;
+  targetPage = null;
+  targetSeq++;
   $('mailSubject').value = '';
   $('mailBack').hidden = false;
   setMailView(false, false);
@@ -110,18 +140,11 @@ async function openNewsletterMail() {
   setMailBusy(true);
   try {
     const edition = db.edition;
-    const result = await api('/api/mail/recipients', {});
-    if (!result.recipients) throw Error(uiText("MAIL_NO_TARGETS"));
     mailDraft = {mode: 'newsletter', edition_id: edition.id};
     $('mailSubject').value = uiText("MAIL_SUBJECT_PREFIX") + ' ' + (edition.issue_number ? uiText("UI_LIBRARY_001") +
       edition.issue_number + uiText("UI_LIBRARY_015") : edition.title);
-    const active = result.recipients.filter(row => row.active);
-    $('mailTargetRows').innerHTML = active.map(row => '<tr><td><input type="checkbox" value="' + Number(row.id) +
-      '" aria-label="' + esc(row.email) + '"></td><td>' + esc(row.email) + '</td><td>' + esc(row.name) +
-      '</td><td>' + esc(row.company) + '</td></tr>').join('') ||
-      '<tr><td colspan="4" class="mail-empty">' + uiText("MAIL_NO_TARGETS") + '</td></tr>';
     setMailView(true, false);
-    updateMailSelected();
+    await loadMailTargetPage(1);
   } catch (err) {
     $('mailDialogStatus').textContent = err.message;
   } finally {
@@ -129,16 +152,61 @@ async function openNewsletterMail() {
   }
 }
 $('newsletterSend').addEventListener('click', openNewsletterMail);
-$('mailTargetRows').addEventListener('change', updateMailSelected);
-$('mailSelectAll').addEventListener('click', () => {
-  $('mailTargetRows').querySelectorAll('input[type=checkbox]').forEach(input => input.checked = true);
+function renderMailTargetPage() {
+  if (!targetPage) return;
+  $('mailTargetRows').innerHTML = targetPage.recipients.map(row => '<tr><td><input type="checkbox" value="' + Number(row.id) +
+    '"' + (mailSelectedIds.has(row.id) ? ' checked' : '') + ' aria-label="' + esc(row.email) + '"></td><td>' + esc(row.email) +
+    '</td><td>' + esc(row.name) + '</td><td>' + esc(row.company) + '</td></tr>').join('') ||
+    '<tr><td colspan="4" class="mail-empty">' + uiText("MAIL_NO_TARGETS") + '</td></tr>';
+  renderMailPager($('mailTargetPager'), targetPage, loadMailTargetPage);
   updateMailSelected();
+}
+async function loadMailTargetPage(page=1, size=targetPage?.page_size || MAIL_PAGE_SIZE) {
+  const seq = ++targetSeq;
+  try {
+    const result = await api('/api/mail/recipients', {page,page_size:size,status:'active',search:$('mailTargetSearch').value});
+    if (seq !== targetSeq || !$('mailSendDialog').open) return;
+    targetPage = result; renderMailTargetPage();
+  } catch(err) { $('mailDialogStatus').textContent = err.message; }
+}
+$('mailTargetSearch').addEventListener('input', mailQueryDebounce(() => loadMailTargetPage(1)));
+$('mailTargetRows').addEventListener('change', event => {
+  const input = event.target;
+  if (!input.matches('input[type=checkbox]')) return;
+  const id = Number(input.value);
+  if (input.checked) {
+    if (mailSelectedIds.size >= MAIL_SELECTION_MAX) {
+      input.checked = false; $('mailDialogStatus').textContent = uiText("MAIL_SELECTION_LIMIT"); return;
+    }
+    mailSelectedIds.add(id);
+  } else mailSelectedIds.delete(id);
+  updateMailSelected();
+});
+$('mailSelectAll').addEventListener('click', async () => {
+  if (mailBusy) return;
+  const term = $('mailTargetSearch').value;
+  const version = mailSelectionVersion;
+  $('mailSelectAll').disabled = true;
+  try {
+    const result = await api('/api/mail/recipients', {status:'active',search:term,ids_only:true});
+    if (!$('mailSendDialog').open || version !== mailSelectionVersion || term !== $('mailTargetSearch').value) return;
+    const next = new Set([...mailSelectedIds, ...result.ids]);
+    if (next.size > MAIL_SELECTION_MAX) throw Error(uiText("MAIL_SELECTION_LIMIT"));
+    mailSelectedIds = next;
+    renderMailTargetPage();
+  } catch(err) { $('mailDialogStatus').textContent = err.message; }
+  finally { $('mailSelectAll').disabled = false; }
 });
 $('mailClearSelection').addEventListener('click', () => {
-  $('mailTargetRows').querySelectorAll('input[type=checkbox]').forEach(input => input.checked = false);
-  updateMailSelected();
+  mailSelectionVersion++; mailSelectedIds.clear(); renderMailTargetPage();
 });
 
+function renderMailReviewPage(page=1, size=MAIL_PAGE_SIZE) {
+  const data = mailLocalPage(mailPreview?.recipients || [], page,size);
+  $('mailReviewTargets').innerHTML = data.rows.map(row => '<p>' + esc(row.email) +
+    (row.name ? ' · ' + esc(row.name) : '') + '</p>').join('');
+  renderMailPager($('mailReviewPager'),data,renderMailReviewPage);
+}
 async function showMailPreview(payload) {
   setMailBusy(true);
   $('mailDialogStatus').textContent = '';
@@ -148,8 +216,7 @@ async function showMailPreview(payload) {
     $('mailReviewSender').textContent = [mailPreview.sender_name, mailPreview.sender].filter(Boolean).join(' · ');
     $('mailReviewSubject').textContent = mailPreview.subject;
     $('mailReviewCount').textContent = mailPreview.recipients.length + uiText("MAIL_COUNT_SUFFIX");
-    $('mailReviewTargets').innerHTML = mailPreview.recipients.map(row => '<p>' + esc(row.email) +
-      (row.name ? ' · ' + esc(row.name) : '') + '</p>').join('');
+    renderMailReviewPage(1);
     $('mailReviewBody').srcdoc = mailPreview.body;
     $('mailReviewFooter').hidden = !mailPreview.deny_text;
     $('mailReviewFooter').textContent = mailPreview.deny_text ? uiText("MAIL_DENY_PREVIEW") : '';

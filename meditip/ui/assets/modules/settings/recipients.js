@@ -1,17 +1,18 @@
 /* Local recipient list, CSV review and explicit exclusion/restore. */
 let mailRecipients = [];
+let recipientPage = null;
+let recipientRequestSeq = 0;
+let recipientCsvRows = [];
 let editedRecipientId = null;
 let recipientImport = null;
 const mailRecipientStatus = {new: "MAIL_NEW", duplicate: "MAIL_DUPLICATE", invalid: "MAIL_INVALID", archived: "MAIL_ARCHIVED"};
 
 function renderMailRecipients() {
-  const term = $('recipientSearch').value.trim().toLowerCase();
-  const status = $('recipientFilter').value;
-  const active = mailRecipients.filter(row => row.active).length;
-  $('recipientSummary').textContent = uiText("MAIL_ACTIVE_COUNT") + ' ' + active + uiText("MAIL_COUNT_SUFFIX") + ' · ' +
-    uiText("MAIL_ARCHIVED_COUNT") + ' ' + (mailRecipients.length - active) + uiText("MAIL_COUNT_SUFFIX");
-  const rows = mailRecipients.filter(row => (status === 'all' || (status === 'active') === Boolean(row.active)) &&
-    [row.email, row.name, row.company].join(' ').toLowerCase().includes(term));
+  if (!recipientPage) return;
+  $('recipientSummary').textContent = uiText("MAIL_ACTIVE_COUNT") + ' ' + recipientPage.active_count + uiText("MAIL_COUNT_SUFFIX") + ' · ' +
+    uiText("MAIL_ARCHIVED_COUNT") + ' ' + recipientPage.archived_count + uiText("MAIL_COUNT_SUFFIX");
+  const rows = mailRecipients;
+  renderMailPager($('recipientPager'), recipientPage, loadMailRecipients);
   $('recipientRows').innerHTML = rows.map(row => '<tr><td>' + esc(row.email) + '</td><td>' + esc(row.name) +
     '</td><td>' + esc(row.company) + '</td><td><span class="mail-badge ' + (row.active ? 'ok' : 'muted') + '">' +
     uiText(row.active ? "MAIL_ACTIVE" : "MAIL_ARCHIVED") + '</span></td><td class="mail-row-actions">' +
@@ -21,13 +22,18 @@ function renderMailRecipients() {
     '<tr><td colspan="5" class="mail-empty">' + uiText("MAIL_EMPTY_RECIPIENTS") + '</td></tr>';
 }
 
-async function loadMailRecipients() {
+async function loadMailRecipients(page=1, size=recipientPage?.page_size || MAIL_PAGE_SIZE) {
+  if (typeof page !== 'number') page = recipientPage?.page || 1;
+  const seq = ++recipientRequestSeq;
   try {
-    const result = await api('/api/mail/recipients', {});
+    const result = await api('/api/mail/recipients', {page, page_size: size,
+      search: $('recipientSearch').value, status: $('recipientFilter').value});
+    if (seq !== recipientRequestSeq) return;
+    recipientPage = result;
     mailRecipients = result.recipients || [];
     renderMailRecipients();
   } catch (err) {
-    $('recipientStatus').textContent = err.message;
+    if (seq === recipientRequestSeq) $('recipientStatus').textContent = err.message;
   }
 }
 
@@ -35,6 +41,8 @@ function resetRecipientForm() {
   editedRecipientId = null;
   $('recipientForm').reset();
   $('recipientFormTitle').textContent = uiText("MAIL_ADD_RECIPIENT");
+  $('recipientEditorRow').hidden = true;
+  $('recipientAddRow').disabled = false;
 }
 
 $('recipientForm').addEventListener('submit', async event => {
@@ -47,9 +55,8 @@ $('recipientForm').addEventListener('submit', async event => {
       name: $('recipientName').value.trim(),
       company: $('recipientCompany').value.trim(),
     });
-    mailRecipients = result.recipients;
     resetRecipientForm();
-    renderMailRecipients();
+    await loadMailRecipients(recipientPage?.page || 1);
     $('recipientStatus').textContent = uiText("MAIL_SAVED");
   } catch (err) {
     $('recipientStatus').textContent = err.message;
@@ -58,9 +65,15 @@ $('recipientForm').addEventListener('submit', async event => {
   }
 });
 
+$('recipientAddRow').addEventListener('click', () => {
+  resetRecipientForm();
+  $('recipientEditorRow').hidden = false;
+  $('recipientAddRow').disabled = true;
+  $('recipientEmail').focus();
+});
 $('recipientCancel').addEventListener('click', resetRecipientForm);
-$('recipientSearch').addEventListener('input', renderMailRecipients);
-$('recipientFilter').addEventListener('change', renderMailRecipients);
+$('recipientSearch').addEventListener('input', mailQueryDebounce(() => loadMailRecipients(1)));
+$('recipientFilter').addEventListener('change', () => loadMailRecipients(1));
 $('recipientRefresh').addEventListener('click', loadMailRecipients);
 $('recipientRows').addEventListener('click', async event => {
   const edit = event.target.closest('[data-mail-recipient-edit]');
@@ -70,6 +83,8 @@ $('recipientRows').addEventListener('click', async event => {
     const row = mailRecipients.find(r => r.id === Number(edit.dataset.mailRecipientEdit));
     if (!row) return;
     editedRecipientId = row.id;
+    $('recipientEditorRow').hidden = false;
+    $('recipientAddRow').disabled = true;
     $('recipientEmail').value = row.email;
     $('recipientName').value = row.name;
     $('recipientCompany').value = row.company;
@@ -85,9 +100,8 @@ $('recipientRows').addEventListener('click', async event => {
   button.disabled = true;
   try {
     const result = await api('/api/mail/recipients/' + action, {id});
-    mailRecipients = result.recipients;
     if (editedRecipientId === id) resetRecipientForm();
-    renderMailRecipients();
+    await loadMailRecipients(recipientPage?.page || 1);
     $('recipientStatus').textContent = uiText(archive ? "MAIL_REMOVED" : "MAIL_RESTORED");
   } catch (err) {
     $('recipientStatus').textContent = err.message;
@@ -98,6 +112,8 @@ $('recipientRows').addEventListener('click', async event => {
 
 function resetRecipientImport(clearFile = true) {
   recipientImport = null;
+  recipientCsvRows = [];
+  $('recipientCsvPager').replaceChildren();
   if (clearFile) $('recipientCsvFile').value = '';
   $('recipientCsvFilename').textContent = $('recipientCsvFile').files[0]?.name || uiText("MAIL_NO_FILE");
   $('recipientCsvReview').hidden = true;
@@ -115,7 +131,42 @@ $('recipientCsvSample').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 $('recipientCsvChoose').addEventListener('click', () => $('recipientCsvFile').click());
-$('recipientCsvFile').addEventListener('change', () => resetRecipientImport(false));
+function acceptRecipientCsv(file) {
+  if (!file || !/\.csv$/i.test(file.name)) {
+    resetRecipientImport();
+    $('recipientStatus').textContent = uiText("MAIL_CSV_FILE_TYPE");
+    return false;
+  }
+  if (file.size > 500000 || file.size < 1) {
+    resetRecipientImport();
+    $('recipientStatus').textContent = uiText("MAIL_CSV_SIZE");
+    return false;
+  }
+  resetRecipientImport(false);
+  $('recipientStatus').textContent = '';
+  return true;
+}
+$('recipientCsvFile').addEventListener('change', () => acceptRecipientCsv($('recipientCsvFile').files[0]));
+const recipientCsvDrop = $('recipientCsvDrop');
+recipientCsvDrop.addEventListener('dragover', event => {
+  event.preventDefault();
+  if (!$('recipientCsvChoose').disabled) recipientCsvDrop.classList.add('is-dragover');
+});
+recipientCsvDrop.addEventListener('dragleave', event => {
+  if (!recipientCsvDrop.contains(event.relatedTarget)) recipientCsvDrop.classList.remove('is-dragover');
+});
+recipientCsvDrop.addEventListener('drop', event => {
+  event.preventDefault();
+  recipientCsvDrop.classList.remove('is-dragover');
+  if ($('recipientCsvChoose').disabled) return;
+  if (event.dataTransfer.files.length !== 1) {
+    $('recipientStatus').textContent = uiText("MAIL_CSV_FILE_TYPE"); return;
+  }
+  const transfer = new DataTransfer();
+  transfer.items.add(event.dataTransfer.files[0]);
+  $('recipientCsvFile').files = transfer.files;
+  acceptRecipientCsv($('recipientCsvFile').files[0]);
+});
 $('recipientCsvCancel').addEventListener('click', () => resetRecipientImport());
 $('recipientCsvPreview').addEventListener('click', async () => {
   const file = $('recipientCsvFile').files[0];
@@ -129,10 +180,8 @@ $('recipientCsvPreview').addEventListener('click', async () => {
     const result = await api('/api/mail/recipients/csv-preview', {file_base64});
     if ($('recipientCsvFile').files[0] !== file) return;
     recipientImport = {file_base64, fingerprint: result.fingerprint};
-    $('recipientCsvRows').innerHTML = result.rows.map(row => '<tr><td>' + row.row + '</td><td>' + esc(row.email) +
-      '</td><td>' + esc(row.name) + '</td><td>' + esc(row.company) +
-      '</td><td><span class="mail-badge ' + (row.status === 'new' ? 'ok' : row.status === 'invalid' ? 'warn' : 'muted') + '">' +
-      uiText(mailRecipientStatus[row.status]) + '</span></td></tr>').join('');
+    recipientCsvRows = result.rows;
+    renderRecipientCsvPage(1);
     $('recipientCsvSummary').textContent = uiText("MAIL_CSV_NEW_COUNT") + ' ' + result.counts.new + ' · ' +
       uiText("MAIL_CSV_DUP_COUNT") + ' ' + result.counts.duplicate + ' · ' + uiText("MAIL_CSV_INVALID_COUNT") + ' ' +
       result.counts.invalid + ' · ' + uiText("MAIL_CSV_ARCHIVED_COUNT") + ' ' + result.counts.archived;
@@ -155,8 +204,7 @@ $('recipientCsvImport').addEventListener('click', async () => {
   $('recipientCsvCancel').disabled = true;
   try {
     const result = await api('/api/mail/recipients/csv-import', recipientImport);
-    mailRecipients = result.recipients;
-    renderMailRecipients();
+    await loadMailRecipients(1);
     resetRecipientImport();
     $('recipientStatus').textContent = uiText("MAIL_CSV_ADDED") + ' ' + result.added + uiText("MAIL_COUNT_SUFFIX");
   } catch (err) {
@@ -167,3 +215,12 @@ $('recipientCsvImport').addEventListener('click', async () => {
     $('recipientCsvCancel').disabled = false;
   }
 });
+
+function renderRecipientCsvPage(page=1, size=MAIL_PAGE_SIZE) {
+  const data = mailLocalPage(recipientCsvRows, page, size);
+  $('recipientCsvRows').innerHTML = data.rows.map(row => '<tr><td>' + row.row + '</td><td>' + esc(row.email) +
+    '</td><td>' + esc(row.name) + '</td><td>' + esc(row.company) +
+    '</td><td><span class="mail-badge ' + (row.status === 'new' ? 'ok' : row.status === 'invalid' ? 'warn' : 'muted') + '">' +
+    uiText(mailRecipientStatus[row.status]) + '</span></td></tr>').join('');
+  renderMailPager($('recipientCsvPager'), data, renderRecipientCsvPage);
+}

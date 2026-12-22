@@ -618,3 +618,13 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 #mailHistoryRows td:nth-child(3){min-width:140px}
 #mailHistoryRows td:last-child{min-width:125px}
 .mail-grid .mail-row-actions{min-width:130px}
+
+.mail-pager{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px;margin-top:8px;font-size:12px}
+.mail-pager .status{margin-right:auto}
+.mail-pager input[type=number]{width:65px;text-align:center}
+.mail-pager button,.mail-pager select{padding:5px 8px;min-height:32px}
+.mail-detail-pager{min-width:220px;justify-content:flex-start}
+.mail-inline-editor{background:#eef5fb}
+.mail-inline-editor input{width:100%;min-width:90px;padding:8px;border:1px solid #c3d3dd;border-radius:6px}
+.mail-csv-drop{border:1px dashed #7b9bb4;border-radius:9px;padding:12px;background:#f7fbff}
+.mail-csv-drop.is-dragover{border:2px dashed #1766a3;background:#e1f0fa}

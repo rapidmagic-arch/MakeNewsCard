@@ -6,9 +6,9 @@ from meditip.core.db import connect, get_edition
 from meditip.core.messages import MessageError, error_payload
 from meditip.review.ai_review import configured as ai_configured
 from meditip.review.review_groups import list_groups
-from meditip.settings.mail_delivery import history, preview_mail, send_mail
+from meditip.settings.mail_delivery import history_page, preview_mail, send_mail
 from meditip.settings.recipients import (
-    archive_recipient, import_csv, list_recipients, preview_csv, restore_recipient, save_recipient,
+    archive_recipient, import_csv, recipient_page, preview_csv, restore_recipient, save_recipient,
 )
 from meditip.settings.publication_settings import (
     _directsend_settings,
@@ -131,8 +131,8 @@ def route_post_api_settings_directsend_save(self, ctx, p, obj):
 
 def route_post_mail_recipients(self, ctx, p, obj):
     with connect(ctx.db_path) as con:
-        recipients = list_recipients(con)
-    self._json({"recipients": recipients})
+        result = recipient_page(con, obj)
+    self._json(result)
 
 
 def route_post_mail_recipient_change(self, ctx, p, obj):
@@ -144,8 +144,8 @@ def route_post_mail_recipient_change(self, ctx, p, obj):
             archive_recipient(con, obj.get("id"))
         else:
             restore_recipient(con, obj.get("id"))
-        recipients = list_recipients(con)
-    self._json({"ok": True, "recipients": recipients})
+        result = recipient_page(con, {})
+    self._json({"ok": True, **result})
 
 
 def route_post_mail_csv(self, ctx, p, obj):
@@ -154,7 +154,7 @@ def route_post_mail_csv(self, ctx, p, obj):
             result = preview_csv(con, obj.get("file_base64"))
         else:
             result = import_csv(con, obj.get("file_base64"), obj.get("fingerprint"))
-            result["recipients"] = list_recipients(con)
+            result.update(recipient_page(con, {}))
     self._json(result)
 
 
@@ -177,8 +177,8 @@ def route_post_mail_send(self, ctx, p, obj):
 
 def route_post_mail_history(self, ctx, p, obj):
     with connect(ctx.db_path) as con:
-        result = history(con)
-    self._json({"history": result})
+        result = history_page(con, obj)
+    self._json(result)
 
 
 GET_ROUTES = {
