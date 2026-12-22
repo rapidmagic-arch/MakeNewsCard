@@ -15,14 +15,16 @@ from urllib.parse import urlsplit, parse_qs, quote
 
 import yaml
 
-from .collect import collect_source, source_specs, import_approval_bytes, fetch_medicaltimes_detail
-from .company import register_company, set_company_order
-from .branding import public_branding, save_branding, get_branding, IMAGES, save_default_contact
+from .collect import collect_source
+from .collect_common import source_specs
+from .collect_approval import fetch_approval, save_live_approval, ensure_single_approval_mode, import_approval_bytes, SPECS as APPROVAL_SPECS
+from .collect_media import fetch_medicaltimes_detail
+from .edit import register_company, set_company_order, set_top_order, update_decision
+from .settings import public_branding, save_branding, get_branding, IMAGES, save_default_contact, _directsend_settings, _save_directsend_settings
 from .managed_files import ManagedFiles, workspace_for_db, safe_stem
-from .approval_live import fetch_approval, save_live_approval, ensure_single_approval_mode, SPECS as APPROVAL_SPECS
 from .db import connect, edition_rows, ensure_edition, get_edition, log_run
-from .edition import prepare, set_top_order, update_decision, bulk_industry, import_ai, repair_medicaltimes_metadata
-from .render import render
+from .review import prepare, bulk_industry, import_ai, repair_medicaltimes_metadata
+from .preview import render
 from .mail_templates import TEMPLATES, validate_template_id
 from .workflow import require_draft, confirm, confirmed_html, confirm_details, week_label, normalize_issue_number, issue_number_in_use
 from .ai_review import review_payload, analyze, ask, configured as ai_configured
@@ -40,62 +42,6 @@ def _dates(start, end):
     if last < first or (last - first).days > 366:
         raise ValueError('Invalid collection period (maximum 367 calendar days)')
     return first, last
-
-
-DIRECTSEND_ENV_KEYS = ('DIRECTSEND_ENABLED', 'DIRECTSEND_USERNAME', 'DIRECTSEND_API_KEY', 'DIRECTSEND_SENDER', 'DIRECTSEND_SENDER_NAME')
-
-def _directsend_settings(workspace):
-    values = {key: os.environ.get(key, '') for key in DIRECTSEND_ENV_KEYS}
-    env_path = Path(workspace) / '.env'
-    if env_path.is_file():
-        for line in env_path.read_text(encoding='utf8').splitlines():
-            if '=' in line and not line.lstrip().startswith('#'):
-                key, value = line.split('=', 1)
-                if key.strip() in values and not values[key.strip()]:
-                    values[key.strip()] = value.strip().strip('"').strip("'")
-    key = values['DIRECTSEND_API_KEY']
-    return {'enabled': values['DIRECTSEND_ENABLED'].strip().lower() in ('1', 'true', 'yes', 'on'),
-            'username': values['DIRECTSEND_USERNAME'], 'sender': values['DIRECTSEND_SENDER'],
-            'sender_name': values['DIRECTSEND_SENDER_NAME'], 'key_configured': bool(key),
-            'key_masked': ('••••' + key[-4:]) if len(key) >= 4 else ('••••' if key else '')}
-
-def _save_directsend_settings(workspace, obj):
-    fields = {'username': 'DIRECTSEND_USERNAME', 'api_key': 'DIRECTSEND_API_KEY',
-              'sender': 'DIRECTSEND_SENDER', 'sender_name': 'DIRECTSEND_SENDER_NAME'}
-    updates = {}
-    if 'enabled' in obj:
-        if not isinstance(obj['enabled'], bool):
-            raise ValueError('다이렉트센드 설정값이 올바르지 않습니다.')
-        updates['DIRECTSEND_ENABLED'] = '1' if obj['enabled'] else '0'
-    for field, env_key in fields.items():
-        value = obj.get(field)
-        if value is None:
-            continue
-        if not isinstance(value, str) or len(value) > 500 or '\n' in value or '\r' in value:
-            raise ValueError('다이렉트센드 설정값이 올바르지 않습니다.')
-        value = value.strip()
-        if field == 'api_key' and not value:
-            continue  # 빈 입력은 기존 키 유지
-        updates[env_key] = value
-    if updates.get('DIRECTSEND_SENDER') and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', updates['DIRECTSEND_SENDER']):
-        raise ValueError('발신자 이메일 형식이 올바르지 않습니다.')
-    env_path = Path(workspace) / '.env'
-    lines = env_path.read_text(encoding='utf8').splitlines() if env_path.is_file() else []
-    seen = set()
-    out = []
-    for line in lines:
-        key = line.split('=', 1)[0].strip() if '=' in line else ''
-        if key in updates:
-            out.append(key + '=' + updates[key]); seen.add(key)
-        else:
-            out.append(line)
-    for key, value in updates.items():
-        if key not in seen:
-            out.append(key + '=' + value)
-    env_path.write_text('\n'.join(out) + '\n', encoding='utf8')
-    for key, value in updates.items():
-        os.environ[key] = value
-    return _directsend_settings(workspace)
 
 
 def serve(db_path, template_path, editor_path, edition_id, port=8765,
@@ -294,7 +240,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                     with connect(db_path) as con:
                         edition = get_edition(con, active['edition'])
                         items = edition_rows(con, active['edition'])
-                        from .render import top_output_rows
+                        from .preview import top_output_rows
                         top_output_ids=[x['id'] for x in top_output_rows(items,edition['top_target'])]
                         if edition['status']=='confirmed':
                             frozen=con.execute('SELECT raw_json FROM edition_confirmations WHERE edition_id=?',(active['edition'],)).fetchone()

@@ -11,9 +11,11 @@ import sys
 from pathlib import Path
 import yaml
 from meditip.db import connect,setup,ensure_edition,edition_rows,get_edition
-from meditip.collect import source_specs,collect_source,import_snapshot,import_approval_csv
-from meditip.edition import prepare,import_ai
-from meditip.render import render
+from meditip.collect import collect_source,import_snapshot
+from meditip.collect_common import source_specs
+from meditip.collect_approval import import_approval_csv
+from meditip.review import prepare,import_ai
+from meditip.preview import render
 from meditip.workflow import confirm, confirmed_html, week_label
 from meditip.ai_review import review_payload, analyze
 from meditip.server import serve

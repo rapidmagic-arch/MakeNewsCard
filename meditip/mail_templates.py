@@ -22,9 +22,9 @@ def validate_template_id(template_id):
 def render_outlook_cards(con, edition_id, final=False, preview=False):
     """Static Outlook-friendly email; same editorial decisions as classic renderer."""
     from .db import edition_rows, get_edition
-    from .render import GROUPS, effective, mfds_unique_sectioned, unique_for_display, approval_table, top_output_rows, source_name, dedupe_sections
-    from .company import company_output_rows
-    from .branding import get_branding, contact_lines
+    from .preview import GROUPS, effective, mfds_unique_sectioned, unique_for_display, approval_table, top_output_rows, source_name, dedupe_sections
+    from .edit import company_output_rows
+    from .settings import get_branding, contact_lines
 
     branding=get_branding(con)
     edition = get_edition(con, edition_id)
