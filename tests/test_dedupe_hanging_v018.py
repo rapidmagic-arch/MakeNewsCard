@@ -3,7 +3,8 @@ from pathlib import Path
 from meditip.core.db import connect, setup, ensure_edition, save_item, edition_rows
 from meditip.review.review import prepare
 from meditip.edit.edit import set_top_order, update_decision
-from meditip.preview.preview import render, approval_table, dedupe_sections
+from meditip.preview.preview import render
+from meditip.preview.content import approval_table, dedupe_sections
 
 ROOT=Path(__file__).resolve().parents[1]
 TEMPLATE=ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html'

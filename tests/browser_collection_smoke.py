@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import yaml
 from playwright.sync_api import sync_playwright
 
-from meditip.collect import import_snapshot, source_specs
+from meditip.collect.runner import import_snapshot
+from meditip.collect.common import source_specs
 from meditip.core.db import connect, edition_rows, ensure_edition, get_edition, setup
 from meditip.review.review import prepare
 

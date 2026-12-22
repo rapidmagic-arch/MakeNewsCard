@@ -1,12 +1,52 @@
-"""Compose the editor for offline browser tests; runtime serves static JS separately."""
+"""Assemble the no-build editor script from ordered screen modules.
+
+Runtime and inline browser tests use the same manifest and classic-script scope.
+The entry point runs only after all feature files have loaded.
+"""
+
 from pathlib import Path
 
-SCRIPT_TAG='<script src="/assets/editor.js"></script>'
+SCRIPT_TAG = '<script src="/assets/editor.js"></script>'
+SCRIPT_FILES = (
+    "modules/shared/state.js",
+    "modules/review/state.js",
+    "modules/library/state.js",
+    "modules/preview/state.js",
+    "modules/collect/state.js",
+    "modules/shared/files_and_feedback.js",
+    "modules/library/library.js",
+    "modules/preview/edition_fields.js",
+    "modules/collect/collection.js",
+    "modules/review/articles.js",
+    "modules/collect/approval_import.js",
+    "modules/preview/publication.js",
+    "modules/review/workbench.js",
+    "modules/shared/navigation.js",
+    "modules/preview/confirmation.js",
+    "modules/settings/settings.js",
+    "modules/review/ai.js",
+    "modules/review/tabs.js",
+    "modules/preview/snapshot.js",
+    "modules/shared/help.js",
+    "modules/review/process.js",
+    "modules/settings/source_management.js",
+    "modules/settings/directsend.js",
+    "modules/settings/tabs.js",
+    "editor.js",
+)
+
+
+def read_editor_script(assets_path):
+    root = Path(assets_path)
+    return "\n".join((root / name).read_text(encoding="utf8") for name in SCRIPT_FILES)
+
 
 def read_editor(path, inline_script=False):
-    path=Path(path)
-    html=path.read_text(encoding='utf8')
-    if not inline_script:return html
-    if html.count(SCRIPT_TAG)!=1:raise ValueError('Missing or duplicate editor script tag')
-    script=(path.parent/'assets'/'editor.js').read_text(encoding='utf8')
-    return html.replace(SCRIPT_TAG,'<script>'+script+'</script>')
+    path = Path(path)
+    html = path.read_text(encoding="utf8")
+    if not inline_script:
+        return html
+    if html.count(SCRIPT_TAG) != 1:
+        raise ValueError("Missing or duplicate editor script tag")
+    script = read_editor_script(path.parent / "assets")
+    return html.replace(SCRIPT_TAG, "<script>" + script + "</script>")

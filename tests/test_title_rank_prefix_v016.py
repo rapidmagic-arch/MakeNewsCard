@@ -1,6 +1,6 @@
 from meditip.core.metadata_quality import strip_rank_prefix
-from meditip.collect import parse_public_list
-from meditip.preview.preview import effective
+from meditip.collect.runner import parse_public_list
+from meditip.preview.content import effective
 
 
 def test_rank_number_mixed_into_headline_is_removed():

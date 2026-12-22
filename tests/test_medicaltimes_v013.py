@@ -3,7 +3,9 @@ import json
 from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
-from meditip.collect import parse_public_list,parse_medicaltimes_detail,medicaltimes_next_url,norm_date
+from meditip.collect.runner import parse_public_list
+from meditip.collect.media import parse_medicaltimes_detail, medicaltimes_next_url
+from meditip.collect.common import norm_date
 from meditip.core.metadata_quality import title_needs_review
 from meditip.core.db import connect,setup,ensure_edition,save_item,edition_rows
 from meditip.review.review import prepare, repair_medicaltimes_metadata, group_proposal
@@ -126,7 +128,7 @@ def test_list_date_formats():
 
 def test_start_url_medicaltimes_starts_at_page_zero():
     # 메디칼타임즈는 page=0이 1페이지, page=1이 2페이지다.
-    from meditip.collect import normalize_start_url
+    from meditip.collect.media import normalize_start_url
     url='https://www.medicaltimes.com/Main/News/List.html?page=1&MainCate=&keyword='
     assert normalize_start_url(url,'medicaltimes')==url.replace('page=1','page=0')
     assert normalize_start_url(url.replace('page=1','page=0'),'medicaltimes')==url.replace('page=1','page=0')
@@ -145,7 +147,7 @@ def test_next_url_zero_based_pagination():
 def test_first_page_read_timeout_is_longer():
     # 오랜만에 접속하면 첫 응답이 느려 첫 페이지만 40초, 이후와
     # 다른 수집원은 15초를 유지한다.
-    from meditip.collect import read_timeout_for
+    from meditip.collect.common import read_timeout_for
     assert read_timeout_for('medicaltimes',1)==40
     assert read_timeout_for('medicaltimes',2)==15
     assert read_timeout_for('dailypharm',1)==15

@@ -9,7 +9,7 @@ from meditip.core.db import connect, setup, ensure_edition, save_item, edition_r
 from meditip.review.review import prepare
 from meditip.edit.edit import update_decision, set_top_order
 from meditip.edit.edit import register_company, company_output_rows, set_company_order
-from meditip.collect import import_approval_bytes
+from meditip.collect.approval import import_approval_bytes
 from meditip.settings.settings import save_branding, default_banner
 from meditip.preview.preview import render
 from meditip.edit.workflow import confirm, confirmed_html

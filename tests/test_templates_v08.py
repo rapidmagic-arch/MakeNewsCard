@@ -14,7 +14,8 @@ from meditip.review.review import prepare
 from meditip.edit.edit import set_top_order, update_decision
 from meditip.preview.preview import render
 from meditip.preview.mail_templates import TEMPLATES, validate_template_id
-from meditip.edit.workflow import confirm, confirmed_html, require_draft
+from meditip.edit.workflow import confirm, confirmed_html
+from meditip.core.edition_state import require_draft
 import meditip.core.server as server
 
 ROOT=Path(__file__).resolve().parents[1]

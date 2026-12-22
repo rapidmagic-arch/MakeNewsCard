@@ -11,7 +11,7 @@ import pytest
 
 from meditip.core.db import connect, edition_rows, ensure_edition, log_run, save_item, setup
 from meditip.review.review import prepare
-from meditip.core.server import _dates
+from meditip.core.request_validation import validate_dates as _dates
 import meditip.core.server as server_module
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -31,6 +31,8 @@
 ## 이 프로젝트 적용
 
 - 수집 제한값(건수·페이지·타임아웃)은 `meditip/collect/common.py` 상단 상수에서 관리한다.
-- 서버 작업 에러 문구는 `meditip/core/server.py`의 공통 함수로 만든다.
+- 서버 작업 에러 문구는 `meditip/core/messages.py`의 공통 함수로 만든다.
 - 화면별 코드는 `meditip/` 아래 기능 폴더(collect/review/edit/preview/settings/library/core/ui)에 둔다. 새 파일을 루트나 meditip 루트에 만들지 않는다.
-- 옛 위치 파일 삭제는 `OLD_FILES_TO_DELETE.md` 목록을 따른다.
+- API 핸들러는 기능별 `api.py`, 공통 HTTP 접근 제어와 서버 상태 관리는 core에 둔다.
+- DB 연결은 `with connect(...)`를 사용하여 성공 시 커밋, 오류 시 롤백, 종료 시 연결을 닫는다.
+- 화면별 JS 변경은 `ui/assets/modules/` 및 `core/ui_assets.py`의 매니페스트에 반영한다.

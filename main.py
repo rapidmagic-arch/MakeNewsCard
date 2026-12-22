@@ -17,6 +17,7 @@ from meditip.collect.approval import import_approval_csv
 from meditip.review.review import prepare,import_ai
 from meditip.preview.preview import render
 from meditip.edit.workflow import confirm, confirmed_html, week_label
+from meditip.core.edition_state import require_draft
 from meditip.review.ai_review import review_payload, analyze
 from meditip.core.server import serve
 from meditip.core.app_config import load_project_env
@@ -121,7 +122,6 @@ def main():
             out.parent.mkdir(parents=True,exist_ok=True)
             out.write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding='utf8');print('AI input saved:',out)
         elif args.command=='import-ai':
-            from meditip.edit.workflow import require_draft
             require_draft(con,args.id)
             path=Path(args.path);raw=path.read_bytes();payload=json.loads(raw.decode('utf-8-sig'))
             ManagedFiles(workspace_for_db(args.db)).import_file(args.id,'ai',path.name,raw,'.json')
@@ -137,7 +137,6 @@ def main():
                                      args.by,args.number),ensure_ascii=False,indent=2))
         elif args.command=='ai-review':
             payload=review_payload(con,args.id)
-            from meditip.edit.workflow import require_draft
             require_draft(con,args.id)
             proposed=analyze(payload,args.model)
             if args.out:

@@ -4,7 +4,7 @@ from urllib.parse import urlsplit, parse_qs
 from bs4 import BeautifulSoup
 import pytest
 from meditip.collect.approval import approval_url,parse_approval_page,fetch_approval,save_live_approval,ensure_single_approval_mode
-from meditip.collect import import_approval_bytes
+from meditip.collect.approval import import_approval_bytes
 from meditip.core.db import connect,setup,ensure_edition,get_edition,edition_rows
 from meditip.review.review import prepare
 from meditip.preview.preview import render

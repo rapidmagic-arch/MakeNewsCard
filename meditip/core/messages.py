@@ -35,3 +35,10 @@ AI_NO_ARTICLES = 'AI 분석할 언론기사가 없습니다.'
 AI_KEY_MISSING = 'OPENAI_API_KEY가 없습니다. JSON 내보내기·가져오기를 이용해 주세요.'
 EDITION_ID_FORMAT = '회차 ID는 영문·숫자·-·_ 4~72자만 가능합니다.'
 EDITION_ID_PERIOD_LINKED = '해당 회차 ID에 이미 다른 기간이 연결되어 있습니다.'
+
+
+ERROR_TEXT_LIMIT = 200
+
+
+def error_text(exc, limit=ERROR_TEXT_LIMIT):
+    return type(exc).__name__ + ": " + str(exc)[:limit]

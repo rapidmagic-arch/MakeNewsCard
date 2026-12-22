@@ -4,7 +4,17 @@
 
 GitHub Actions의 성공한 `windows-package` 작업에서 `MakeNewsCard-Windows-x64` 산출물을 다운로드한다. 압축을 풀고 쓰기 가능한 폴더의 `MakeNewsCard.exe`를 실행하면 기본 브라우저에서 로컬 편집기가 열린다. Python, pip, Git 설치는 필요하지 않다. `.env.example`을 같은 위치에 `.env`로 복사하고 필요한 경우 `OPENAI_API_KEY`와 `OPENAI_MODEL`을 지정한다. 기존 시스템 환경변수가 우선한다. API 키가 없으면 수동 JSON 분석을 사용한다. 기존 DB 사용 시 프로그램을 종료한 뒤 `data/newsletter.db`와 필요한 `.env`를 동일 위치에 둔다. 별도 데이터 폴더는 `--data-dir`로 지정할 수 있다. 같은 작업 루트에 `files/branding`, `files/imports`, `files/exports`가 자동 생성된다. 사용자 등록 원본과 내보낸 파일은 여기에서 관리한다. 업그레이드 시 `data/`, `files/`, `.env`를 유지한다. 실행 파일은 코드 서명되지 않았으며 외부 배포 전 조직 보안 정책을 확인한다.
 
-이하 버전별 설명 및 명령은 개발자용이며 이전 버전의 기록도 포함한다. 현재 사용자 조작은 `USER_MANUAL.md`를 우선한다.
+이하 버전별 설명 및 명령은 개발자용이며 이전 버전의 기록도 포함한다. 현재 사용자 조작은 `docs/user/USER_MANUAL.md`를 우선한다.
+
+## 저장소 구성
+
+- [사용자 매뉴얼](docs/user/USER_MANUAL.md)
+- [개발 규칙](docs/development/CODING_RULES.md) · [검증 기록](docs/development/VALIDATION.md) · [프로그램 구조](docs/development/ARCHITECTURE.md)
+- [과거 설계와 이관 이력](docs/archive/)
+- requirements/ : 기본 실행, 개발·테스트, Windows 빌드 의존성
+- meditip/ : 기능별 Python API·서비스와 화면별 JS 모듈
+- tests/, fixtures/ : 회귀 테스트와 재현 샘플(실제 수집 결과가 아님)
+- output/, data/, files/, dist/ : 실행·테스트로 생성되는 로컬 자료(버전 관리 제외)
 
 ## 실제 구현 범위
 
@@ -21,7 +31,7 @@ Python 3.10 이상 설치 후, 폴더에서 `start_windows.cmd` 실행. 설치�
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements/base.txt
 .\.venv\Scripts\python.exe main.py init
 .\.venv\Scripts\python.exe main.py seed-demo
 .\.venv\Scripts\python.exe main.py serve
@@ -97,7 +107,7 @@ RSS는 **신규 후보 발견**, 공개 목록은 **부분 수집**만 구현한
 
 ## v0.5 기사 검토 작업대·회차 정확성 개선
 
-`docs/REVIEW_WORKFLOW_V05.md`에서 목표, 영향도, 단계별 체크리스트 및 미검증 항목을 확인할 수 있다.
+`docs/archive/REVIEW_WORKFLOW_V05.md`에서 목표, 영향도, 단계별 체크리스트 및 미검증 항목을 확인할 수 있다.
 
 - 주차별 원본 후보/회차별 수집 이력을 별도 관리하고 **신규 수집에 귀속된 날짜 미확인 원본만** 해당 회차 검토 후보로 등록한다.
 - GPT·규칙 추천은 **승인 전 제안**이다. 수록, 발행 분야, 발행 요약은 개별 또는 일괄 승인으로 반영한다.
@@ -114,7 +124,7 @@ RSS는 **신규 후보 발견**, 공개 목록은 **부분 수집**만 구현한
 - 환경설정에서 추천 그룹명·키워드·추천 여부를 추가/수정/삭제하고 4개 기존 뉴스레터 발행 섹션 중 하나로 매핑. 기존 892호 출력 구조는 불변.
 - 규칙 변경 뒤 `현재 초안에 분류 제안 다시 계산`을 눌러 반영. 사용자 수록 결정·최종 제목·요약·분야 편집을 덮어쓰지 않음.
 - 초기 YAML 추천 키워드로 한 번만 SQLite 그룹을 초기화하며, 이후에는 DB에서 관리. 별도의 API 키 없이 사용 가능. GPT 분류는 기존 기능으로 별도 호출.
-- 상세 설계 및 작업 범위: `docs/REVIEW_GROUPS_V06.md`.
+- 상세 설계 및 작업 범위: `docs/archive/REVIEW_GROUPS_V06.md`.
 
 ## v0.7: .env 설정·뉴스레터 보관함·기사 카드 탐색
 

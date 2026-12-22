@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 
 import yaml
 
-from meditip.collect import SOURCE_PROFILES, source_profile, source_specs
+from meditip.collect.common import SOURCE_PROFILES, source_profile, source_specs
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = yaml.safe_load((ROOT / 'config' / 'sources.yaml').read_text(encoding='utf8'))
@@ -37,7 +37,8 @@ def test_start_urls_are_list_addresses_not_homepages():
     assert by_key['medicaltimes']['url'] == (
         'https://www.medicaltimes.com/Main/News/List.html?page=0&MainCate=&SubCate='
         '&News_Level=&SectionTop=&ReporterID=&TargetDate=&keyword=')
-    editor_js = (ROOT / 'meditip' / 'ui' / 'assets' / 'editor.js').read_text(encoding='utf8')
+    from meditip.core.ui_assets import read_editor_script
+    editor_js = read_editor_script(ROOT / 'meditip' / 'ui' / 'assets')
     assert "'load_more_page':'더보기 data-page'" in editor_js
     assert '더보기 → page 증가' not in editor_js
     assert all(s['pagination'] == 'server_period_page'
