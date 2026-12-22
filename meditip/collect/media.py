@@ -1,9 +1,17 @@
 """자료 수집 - 언론 5곳: 메디칼타임즈 전용 파싱과 시작 주소 정규화."""
-import re
+
 from urllib.parse import parse_qs, parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
+
 import requests
 from bs4 import BeautifulSoup
-from meditip.collect.common import UA, _linked_title, _listed_date, _page_param, get, list_next_url, norm_date
+
+from meditip.collect.common import (
+    _page_param,
+    get,
+    list_next_url,
+    norm_date,
+)
+from meditip.core.messages import MessageError
 from meditip.core.metadata_quality import strip_rank_prefix
 
 
@@ -51,26 +59,26 @@ def medicaltimes_next_url(content,current_url,seen_urls):
 def parse_medicaltimes_detail(content,url):
     """Verify only visible headline and explicitly labelled publication date."""
     from meditip.core.metadata_quality import title_needs_review
-    if not medicaltimes_article_id(url):raise ValueError('메디칼타임즈 기사 URL 확인 필요')
+    if not medicaltimes_article_id(url):raise MessageError('MEDICALTIMES_URL_INVALID')
     soup=BeautifulSoup(content,'html.parser')
     headings=soup.select('.viewTitle_wrap #NewsTitle')
     dates=soup.select('.viewTitle_wrap .date_info span')
-    if len(headings)!=1:raise ValueError('원문 제목을 확인할 수 없습니다.')
+    if len(headings)!=1:raise MessageError('ARTICLE_TITLE_MISSING')
     title=strip_rank_prefix(' '.join(headings[0].get_text(' ',strip=True).split()))
-    if title_needs_review({'source_key':'medicaltimes','title':title}):raise ValueError('원문 제목 검증 실패')
+    if title_needs_review({'source_key':'medicaltimes','title':title}):raise MessageError('ARTICLE_TITLE_UNVERIFIED')
     published={norm_date(n.get_text(' ',strip=True)) for n in dates if n.get_text(' ',strip=True).startswith('발행날짜:')}
-    if len(published)!=1 or None in published:raise ValueError('원문 발행일을 확인할 수 없습니다.')
+    if len(published)!=1 or None in published:raise MessageError('ARTICLE_DATE_UNVERIFIED')
     return {'title':title,'published_at':published.pop()}
 
 
 def fetch_medicaltimes_detail(url):
     sid=medicaltimes_article_id(url)
-    if not sid:raise ValueError('메디칼타임즈 기사 URL 확인 필요')
+    if not sid:raise MessageError('MEDICALTIMES_URL_INVALID')
     target='https://www.medicaltimes.com/Main/News/NewsView.html?ID='+sid
     with requests.Session() as session:
         try:res=get(session,target,'www.medicaltimes.com')
-        except requests.RequestException as exc:raise ValueError('원문 조회 실패: '+type(exc).__name__) from exc
-        if medicaltimes_article_id(res.url)!=sid:raise ValueError('원문 기사 식별자 불일치')
+        except requests.RequestException as exc:raise MessageError('ARTICLE_LOOKUP_FAILED', diagnostic='원문 조회 실패: '+type(exc).__name__) from exc
+        if medicaltimes_article_id(res.url)!=sid:raise MessageError('ARTICLE_ID_MISMATCH')
         return parse_medicaltimes_detail(res.content,res.url)
 
 

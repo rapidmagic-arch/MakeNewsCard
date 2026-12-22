@@ -9,6 +9,7 @@ from meditip.collect.approval import SPECS as APPROVAL_SPECS
 from meditip.collect.approval import ensure_single_approval_mode, import_approval_bytes
 from meditip.core.db import connect
 from meditip.core.edition_state import require_draft
+from meditip.core.messages import MessageError, error_payload
 from meditip.core.request_validation import validate_dates as _dates
 from meditip.review.groups import with_groups
 from meditip.review.review import prepare
@@ -54,43 +55,39 @@ def route_post_api_collect(self, ctx, p, obj):
     start, end = obj.get("start"), obj.get("end")
     _dates(start, end)
     if not isinstance(keys, list) or not keys or len(keys) > len(configured):
-        raise ValueError("Select one or more configured sources")
+        raise MessageError('SOURCE_SELECTION_REQUIRED')
     if any(not isinstance(k, str) or k not in configured for k in keys) or len(
         keys
     ) != len(set(keys)):
-        raise ValueError("Unknown or duplicate source")
+        raise MessageError('SOURCE_SELECTION_INVALID')
     if mode not in ("rss", "board"):
-        raise ValueError("Unknown collection method")
+        raise MessageError('COLLECTION_METHOD_INVALID')
     if mode == "rss" and any(
         not (configured[k].get("rss_id") or configured[k].get("rss_ids"))
         or configured[k]["group"] != "mfds"
         for k in keys
     ):
-        raise ValueError("RSS is not configured for all selected sources")
+        raise MessageError('RSS_NOT_CONFIGURED')
     max_records = obj.get("max_records", 60)
     if (
         isinstance(max_records, bool)
         or not isinstance(max_records, int)
         or not 1 <= max_records <= 500
     ):
-        raise ValueError("수집원당 최대 건수는 1~500 사이의 정수여야 합니다.")
+        raise MessageError('SOURCE_RECORD_LIMIT_INVALID')
     if (
         any(configured[k]["group"] == "industry" for k in keys)
         and obj.get("rights_acknowledged") is not True
     ):
-        raise ValueError(
-            "Check media website access/usage conditions before collection"
-        )
+        raise MessageError('MEDIA_RIGHTS_REQUIRED')
     with lock:
         if ctx.jobs.busy_locked():
-            self._json({"error": "Collection or analysis already running"}, 409)
+            self._json(error_payload('COLLECTION_BUSY'), 409)
             return
         with connect(db_path) as con:
             edition = require_draft(con, active["edition"])
         if (start, end) != (edition["period_start"], edition["period_end"]):
-            raise ValueError(
-                f"Collection period {start} ~ {end} differs from the active edition period {edition['period_start']} ~ {edition['period_end']}. Select [이 기간으로 회차 생성·전환] first."
-            )
+            raise MessageError('COLLECTION_PERIOD_MISMATCH', start=start, end=end, period_start=edition["period_start"], period_end=edition["period_end"])
         ctx.jobs.start_collection_locked(
             keys, mode, start, end, max_records, active["edition"]
         )
@@ -105,11 +102,11 @@ def route_post_api_approval_collect(self, ctx, p, obj):
     job_snapshot = ctx.jobs.snapshot
     kind = obj.get("kind")
     if not isinstance(kind, str) or (kind != "all" and kind not in APPROVAL_SPECS):
-        raise ValueError("Unknown approval category")
+        raise MessageError('APPROVAL_CATEGORY_INVALID')
     kinds = list(APPROVAL_SPECS) if kind == "all" else [kind]
     with lock:
         if ctx.jobs.busy_locked():
-            self._json({"error": "현재 수집 또는 분석 작업 종료 후 실행하세요."}, 409)
+            self._json(error_payload('COLLECTION_BUSY'), 409)
             return
         with connect(db_path) as con:
             ed = require_draft(con, active["edition"])
@@ -131,14 +128,14 @@ def route_post_api_approval_import(self, ctx, p, obj):
         try:
             raw = base64.b64decode(obj.get("content", ""), validate=True)
         except (ValueError, TypeError, binascii.Error):
-            raise ValueError("Invalid CSV file")
+            raise MessageError('CSV_INVALID')
         if not raw or len(raw) > 2_500_000:
-            raise ValueError("CSV size must be 1..2500000 bytes")
+            raise MessageError('CSV_SIZE_INVALID')
         if ctx.jobs.busy_locked():
-            raise ValueError("현재 수집 또는 분석 작업 종료 후 등록하세요.")
+            raise MessageError('IMPORT_BUSY')
         kind = obj.get("kind")
         if not isinstance(kind, str) or kind not in APPROVAL_SPECS:
-            raise ValueError("Unknown approval category")
+            raise MessageError('APPROVAL_CATEGORY_INVALID')
         ensure_single_approval_mode(con, kind, ed, "csv")
         saved = managed.import_file(
             ed["id"], "approval/" + kind, obj.get("filename") or kind, raw, ".csv"

@@ -19,6 +19,7 @@ from meditip.core.db import connect, get_edition
 from meditip.core.http import LocalHandler
 from meditip.core.jobs import BackgroundJobs
 from meditip.core.managed_files import ManagedFiles, workspace_for_db
+from meditip.core.messages import message
 from meditip.core.server_context import ServerContext
 from meditip.core.ui_assets import read_editor, read_editor_script
 from meditip.edit.api import GET_ROUTES as EDIT_GET
@@ -151,7 +152,7 @@ def serve(
         post_routes = POST_ROUTES
 
     server = ThreadingHTTPServer(("127.0.0.1", int(port)), Handler)
-    print(f"편집 화면: http://127.0.0.1:{port}/  (Ctrl+C 종료)")
+    print(message("CLI_EDITOR_STARTED", port=port))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

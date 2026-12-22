@@ -39,7 +39,7 @@ def test_start_urls_are_list_addresses_not_homepages():
         '&News_Level=&SectionTop=&ReporterID=&TargetDate=&keyword=')
     from meditip.core.ui_assets import read_editor_script
     editor_js = read_editor_script(ROOT / 'meditip' / 'ui' / 'assets')
-    assert "'load_more_page':'더보기 data-page'" in editor_js
+    assert "더보기 data-page" in editor_js
     assert '더보기 → page 증가' not in editor_js
     assert all(s['pagination'] == 'server_period_page'
                for s in source_specs(CONFIG) if s['group'] == 'mfds')

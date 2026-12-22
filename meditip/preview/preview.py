@@ -8,6 +8,7 @@ from bs4 import BeautifulSoup
 
 from meditip.collect.source_links import approval_search_url
 from meditip.core.db import edition_rows, get_edition
+from meditip.core.messages import MessageError
 from meditip.edit.edit import company_output_rows
 from meditip.preview.content import (
     approval_table,
@@ -97,7 +98,7 @@ def render(
     first = soup.select_one("#i8voq4")
     second = soup.select_one("#icsna")
     if not first or not second:
-        raise ValueError("Original 892 TOP layout markers not found")
+        raise MessageError('TEMPLATE_TOP_MISSING')
     if tops:
         first.replace_with(BeautifulSoup(top_table(tops), "html.parser"))
     else:
@@ -118,7 +119,7 @@ def render(
     for name, content in replacements.items():
         node = soup.select_one('[data-slot="' + name + '"]')
         if not node:
-            raise ValueError("Required HTML slot missing: " + name)
+            raise MessageError('TEMPLATE_REQUIRED_SLOT_MISSING', diagnostic="Required HTML slot missing: " + name)
         node.clear()
         if content:
             node.append(BeautifulSoup(content, "html.parser"))
@@ -150,7 +151,7 @@ def render(
     for slot, groups in (("clinical", ("clinical", "treatment")), ("drug", ("drug",))):
         node = soup.select_one('[data-approval-slot="' + slot + '"]')
         if node is None:
-            raise ValueError("Missing approval slot: " + slot)
+            raise MessageError('TEMPLATE_APPROVAL_SLOT_MISSING', diagnostic="Missing approval slot: " + slot)
         node.clear()
         for kind in groups:
             selected_rows = [
@@ -342,5 +343,5 @@ def render(
         )
     html = str(soup)
     if "{{" in html and "}}" in html:
-        raise ValueError("Unresolved template slots remain")
+        raise MessageError('TEMPLATE_UNRESOLVED')
     return html

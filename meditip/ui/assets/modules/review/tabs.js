@@ -1,7 +1,7 @@
 /* ui-friendly-flow: 분야 탭·기관 유형 탭 (기존 분류값 재사용, 표시·필터만) */
 let institutionalKind='all';
-const industryTabDefs=[['all','전체 언론기사'],['industry.policy','정책'],['industry.market','시장'],['industry.global','글로벌'],['industry.rnd','연구개발'],['industry.unclassified','미분류']];
-const institutionalTabDefs=[['all','전체'],['mfds.regulations','입법·고시'],['mfds.guides','지침서·안내서'],['mfds.press','보도자료'],['mfds.notices','공지·공고']];
+const industryTabDefs=[['all',uiText("UI_REVIEW_048")],['industry.policy',uiText("UI_REVIEW_049")],['industry.market',uiText("UI_REVIEW_050")],['industry.global',uiText("UI_REVIEW_051")],['industry.rnd',uiText("UI_REVIEW_052")],['industry.unclassified',uiText("UI_REVIEW_053")]];
+const institutionalTabDefs=[['all',uiText("UI_LIBRARY_012")],['mfds.regulations',uiText("UI_REVIEW_054")],['mfds.guides',uiText("UI_REVIEW_055")],['mfds.press',uiText("UI_REVIEW_056")],['mfds.notices',uiText("UI_REVIEW_057")]];
 function renderFriendlyTabs(all){
  const it=$('industryTabs');
  if(it){it.hidden=!['recommended','review'].includes(queueKind);

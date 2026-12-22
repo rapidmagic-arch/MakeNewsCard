@@ -3,7 +3,7 @@
 from urllib.parse import parse_qs, urlsplit
 
 from meditip.core.db import connect
-from meditip.core.messages import CONFIRMED_NOT_ACCESSIBLE
+from meditip.core.messages import error_payload
 from meditip.library.library import archived_html, library_page
 
 
@@ -27,7 +27,7 @@ def route_get_api_library_html(self, ctx, p):
     with connect(db_path) as con:
         html = archived_html(con, eid)
     if html is None:
-        self._json({"error": CONFIRMED_NOT_ACCESSIBLE}, 404)
+        self._json(error_payload('CONFIRMED_NOT_ACCESSIBLE'), 404)
     else:
         filename = (
             "newsletter_archive.html"

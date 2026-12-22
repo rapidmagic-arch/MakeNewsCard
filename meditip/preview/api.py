@@ -7,9 +7,8 @@ from meditip.core.db import connect, edition_rows, get_edition
 from meditip.core.edition_state import require_draft
 from meditip.core.managed_files import safe_stem
 from meditip.core.messages import (
-    CONFIRM_AFTER_JOB,
-    CONFIRM_CHECK_REQUIRED,
-    CONFIRMED_NOT_FOUND,
+    MessageError,
+    error_payload,
 )
 from meditip.edit.workflow import (
     confirm,
@@ -86,7 +85,7 @@ def route_get_export_snapshot(self, ctx, p):
             "SELECT raw_json FROM edition_confirmations WHERE edition_id=?", (eid,)
         ).fetchone()
     if not row:
-        self._json({"error": CONFIRMED_NOT_FOUND}, 404)
+        self._json(error_payload('CONFIRMED_NOT_FOUND'), 404)
     else:
         managed.export_file(eid, "confirmed", "snapshot", row["raw_json"], ".json")
         self._respond(
@@ -142,10 +141,10 @@ def route_post_api_confirm(self, ctx, p, obj):
     active = ctx.active
     lock = ctx.jobs.lock
     if obj.get("acknowledged") is not True:
-        raise ValueError(CONFIRM_CHECK_REQUIRED)
+        raise MessageError('CONFIRM_CHECK_REQUIRED')
     with lock:
         if ctx.jobs.busy_locked():
-            self._json({"error": CONFIRM_AFTER_JOB}, 409)
+            self._json(error_payload('CONFIRM_AFTER_JOB'), 409)
             return
         with connect(db_path) as con:
             result = confirm(
@@ -171,13 +170,13 @@ def route_post_api_edition_publication(self, ctx, p, obj):
         if number is not None:
             number = normalize_issue_number(number)
         if number and issue_number_in_use(con, number, active["edition"]):
-            raise ValueError("Issue number already in use")
+            raise MessageError('ISSUE_NUMBER_IN_USE')
         if published is not None:
             if (
                 not isinstance(published, str)
                 or date.fromisoformat(published).isoformat() != published
             ):
-                raise ValueError("Invalid publication date")
+                raise MessageError('PUBLICATION_DATE_INVALID')
         con.execute(
             "UPDATE editions SET issue_number=?,publication_date=? WHERE id=?",
             (number, published, active["edition"]),

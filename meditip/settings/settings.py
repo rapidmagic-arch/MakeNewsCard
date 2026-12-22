@@ -1,11 +1,14 @@
 """환경설정: 브랜드·연락처와 다이렉트센드 설정."""
+
 import base64
-import os
 import binascii
 import json
+import os
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from meditip.core.messages import MessageError
 
 FIELDS={'contact_name':80,'phone':80,'email':254,'address':300,'website':500}
 IMAGES=('logo','banner','footer')
@@ -23,14 +26,14 @@ def validated_contact(obj):
     for key,limit in FIELDS.items():
         value=obj.get(key,'')
         if not isinstance(value,str) or len(value)>limit or any(ord(c)<32 for c in value):
-            raise ValueError('Invalid branding field: '+key)
+            raise MessageError('BRANDING_FIELD_INVALID', diagnostic='Invalid branding field: '+key)
         data[key]=value.strip()
     if data['email'] and not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',data['email']):
-        raise ValueError('Invalid contact email')
+        raise MessageError('CONTACT_EMAIL_INVALID')
     if data['website']:
         url=urlsplit(data['website'])
         if url.scheme not in ('https','http') or not url.hostname or url.username or url.password:
-            raise ValueError('Invalid website URL')
+            raise MessageError('WEBSITE_URL_INVALID')
     return data
 
 def save_default_contact(con,obj):
@@ -60,15 +63,15 @@ def save_branding(con,obj,managed=None):
         if image is None:continue
         if image=='':data.pop(key,None);continue
         if not isinstance(image,str) or not image.startswith(('data:image/jpeg;base64,','data:image/png;base64,')):
-            raise ValueError('Only JPEG or PNG images are accepted')
+            raise MessageError('IMAGE_FORMAT_INVALID')
         mime,encoded=image.split(',',1)
         try:raw=base64.b64decode(encoded,validate=True)
-        except (ValueError,binascii.Error):raise ValueError('Invalid image data')
-        if not raw or len(raw)>1_000_000:raise ValueError('Image limit: 1MB each')
+        except (ValueError,binascii.Error):raise MessageError('IMAGE_DATA_INVALID')
+        if not raw or len(raw)>1_000_000:raise MessageError('IMAGE_SIZE_INVALID')
         if mime=='data:image/jpeg;base64':
-            if not raw.startswith(b'\xff\xd8\xff') or not raw.endswith(b'\xff\xd9'):raise ValueError('Invalid JPEG')
+            if not raw.startswith(b'\xff\xd8\xff') or not raw.endswith(b'\xff\xd9'):raise MessageError('JPEG_INVALID')
         elif not raw.startswith(b'\x89PNG\r\n\x1a\n') or raw[12:16]!=b'IHDR':
-            raise ValueError('Invalid PNG')
+            raise MessageError('PNG_INVALID')
         data[key]=image
     if managed:
         for key in IMAGES:
@@ -128,20 +131,20 @@ def _save_directsend_settings(workspace, obj):
     updates = {}
     if 'enabled' in obj:
         if not isinstance(obj['enabled'], bool):
-            raise ValueError('다이렉트센드 설정값이 올바르지 않습니다.')
+            raise MessageError('DIRECTSEND_SETTINGS_INVALID')
         updates['DIRECTSEND_ENABLED'] = '1' if obj['enabled'] else '0'
     for field, env_key in fields.items():
         value = obj.get(field)
         if value is None:
             continue
         if not isinstance(value, str) or len(value) > 500 or '\n' in value or '\r' in value:
-            raise ValueError('다이렉트센드 설정값이 올바르지 않습니다.')
+            raise MessageError('DIRECTSEND_SETTINGS_INVALID')
         value = value.strip()
         if field == 'api_key' and not value:
             continue  # 빈 입력은 기존 키 유지
         updates[env_key] = value
     if updates.get('DIRECTSEND_SENDER') and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', updates['DIRECTSEND_SENDER']):
-        raise ValueError('발신자 이메일 형식이 올바르지 않습니다.')
+        raise MessageError('SENDER_EMAIL_INVALID')
     env_path = Path(workspace) / '.env'
     lines = env_path.read_text(encoding='utf8').splitlines() if env_path.is_file() else []
     seen = set()

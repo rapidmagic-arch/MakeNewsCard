@@ -9,8 +9,11 @@ import yaml
 from meditip.collect.approval import ensure_single_approval_mode, save_live_approval
 from meditip.core.db import connect, edition_rows, get_edition, log_run
 from meditip.core.edition_state import require_draft
-from meditip.core.messages import AI_SOURCE_CHANGED
-from meditip.core.messages import error_text as _error_text
+from meditip.core.messages import (
+    MessageError,
+    error_payload,
+    exception_payload,
+)
 from meditip.review.ai_review import review_payload
 from meditip.review.groups import with_groups
 from meditip.review.review import import_ai, prepare
@@ -61,7 +64,7 @@ class BackgroundJobs:
 
     def _start_locked(self, state, initial, worker, args):
         if self.busy_locked():
-            raise ValueError("Collection or analysis already running")
+            raise MessageError("COLLECTION_BUSY")
         previous = state.copy()
         state.clear()
         state.update(initial)
@@ -161,12 +164,22 @@ class BackgroundJobs:
                             edition_id=edition,
                         )
                 except Exception as exc:
+                    failure = exception_payload(
+                        exc, context="collection:" + key, fallback="COLLECTION_FAILED"
+                    )
                     result = {
                         "source": key,
                         "status": "failed",
                         "pages": 0,
                         "records": 0,
-                        "issues": [_error_text(exc)],
+                        "issues": [failure["error"]],
+                        "issue_details": [
+                            {
+                                "code": failure["error_code"],
+                                "severity": "warning",
+                                "message": failure["error"],
+                            }
+                        ],
                     }
                     with connect(db_path) as con:
                         log_run(
@@ -177,7 +190,11 @@ class BackgroundJobs:
                             "failed",
                             0,
                             0,
-                            {"mode": mode, "issues": result["issues"]},
+                            {
+                                "mode": mode,
+                                "issues": result["issues"],
+                                "issue_details": result["issue_details"],
+                            },
                             edition_id=edition,
                         )
                 # IDs are internal provenance, not browser progress logs.
@@ -194,7 +211,12 @@ class BackgroundJobs:
                 with lock:
                     job["new_edition_links"] = len(after - before)
         except Exception as exc:
-            outcome = {"state": "failed", "error": _error_text(exc)}
+            outcome = {
+                "state": "failed",
+                **exception_payload(
+                    exc, context="collection", fallback="COLLECTION_FAILED"
+                ),
+            }
         finally:
             with lock:
                 job.update(outcome, current=None, finished_at=self._timestamp())
@@ -207,7 +229,7 @@ class BackgroundJobs:
         job = self.collection
         fetch_approval = self.fetch_approval
         linked = 0
-        outcome = {"state": "failed", "error": "모든 승인·허가 자료 조회 실패"}
+        outcome = {"state": "failed", **error_payload("ALL_APPROVAL_FAILED")}
         try:
             for kind in kinds:
                 key = "official_live_" + kind
@@ -241,11 +263,10 @@ class BackgroundJobs:
                         linked += len(after - before)
                     source_outcome = {"source": key, "status": "success", **detail}
                 except Exception as exc:
-                    error = (
-                        str(exc)
-                        if isinstance(exc, ValueError)
-                        else "공식 사이트 조회 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."
-                    )[:220]
+                    failure = exception_payload(
+                        exc, context="approval:" + key, fallback="SOURCE_LOOKUP_FAILED"
+                    )
+                    error = failure["error"]
                     with connect(db_path) as con:
                         ed = get_edition(con, edition)
                         log_run(
@@ -256,7 +277,7 @@ class BackgroundJobs:
                             "failed",
                             0,
                             0,
-                            {"method": "official_public_list", "error": error},
+                            {"method": "official_public_list", **failure},
                             edition_id=edition,
                         )
                     source_outcome = {
@@ -264,6 +285,13 @@ class BackgroundJobs:
                         "status": "failed",
                         "records": 0,
                         "issues": [error],
+                        "issue_details": [
+                            {
+                                "code": failure["error_code"],
+                                "severity": "warning",
+                                "message": error,
+                            }
+                        ],
                     }
                 with lock:
                     job["results"].append(source_outcome)
@@ -273,10 +301,18 @@ class BackgroundJobs:
                 successes = sum(x["status"] == "success" for x in job["results"])
             outcome = {
                 "state": "finished" if successes else "failed",
-                "error": None if successes else "모든 승인·허가 자료 조회 실패",
+                "error": None
+                if successes
+                else error_payload("ALL_APPROVAL_FAILED")["error"],
+                "error_code": None if successes else "ALL_APPROVAL_FAILED",
             }
         except Exception as exc:
-            outcome = {"state": "failed", "error": _error_text(exc, 220)}
+            outcome = {
+                "state": "failed",
+                **exception_payload(
+                    exc, context="approval", fallback="SOURCE_LOOKUP_FAILED"
+                ),
+            }
         finally:
             with lock:
                 job.update(outcome, current=None, finished_at=self._timestamp())
@@ -296,7 +332,7 @@ class BackgroundJobs:
                     ]
                     != payload["input_sha256"]
                 ):
-                    raise ValueError(AI_SOURCE_CHANGED)
+                    raise MessageError("AI_SOURCE_CHANGED")
                 import_ai(con, edition, proposal)
             outcome = {
                 "state": "finished",
@@ -304,7 +340,12 @@ class BackgroundJobs:
                 "result_count": len(proposal["items"]),
             }
         except Exception as exc:
-            outcome = {"state": "failed", "error": _error_text(exc, 230)}
+            outcome = {
+                "state": "failed",
+                **exception_payload(
+                    exc, context="ai_review", fallback="AI_REVIEW_FAILED"
+                ),
+            }
         finally:
             with lock:
                 ai_job.update(outcome, finished_at=self._timestamp())

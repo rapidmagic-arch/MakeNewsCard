@@ -7,6 +7,7 @@ from pathlib import Path
 import requests
 from playwright.sync_api import sync_playwright, expect
 from meditip.core.db import connect,setup,ensure_edition,save_item
+from meditip.core.messages import MessageError
 from meditip.review.review import prepare
 import meditip.core.server as server
 from meditip.collect.approval import parse_approval_page,approval_url
@@ -14,7 +15,7 @@ from meditip.collect.approval import parse_approval_page,approval_url
 ROOT=Path(__file__).resolve().parents[1]
 
 def offline_official(kind,start,end):
-    if kind!='treatment':raise ValueError('test source unavailable')
+    if kind!='treatment':raise MessageError('SOURCE_LOOKUP_FAILED', diagnostic='test source unavailable')
     content=(ROOT/'fixtures/approval_treatment_20261116_page1.html').read_bytes()
     total,rows,_skipped=parse_approval_page(content,kind,start,end)
     return dict(total=total,pages=1,rows=rows,query_url=approval_url(kind,start,end))
@@ -150,10 +151,10 @@ with tempfile.TemporaryDirectory() as tmp:
         page.locator('#startCollection').click()
         expect(page.locator('#approvalStatus')).to_contain_text('성공 1 · 실패 2',timeout=15000)
         expect(page.locator('#collectionResults')).to_contain_text('공식 조회 4건')
-        expect(page.locator('#collectionResults')).to_contain_text('test source unavailable')
+        expect(page.locator('#collectionResults')).to_contain_text('공식 사이트 조회에 실패했습니다.')
         page.wait_for_function('!pollBusy')
         page.evaluate('pollCollection()')
-        expect(page.locator('#collectionResults')).to_contain_text('test source unavailable')
+        expect(page.locator('#collectionResults')).to_contain_text('공식 사이트 조회에 실패했습니다.')
         expect(page.locator('#collectionResults')).to_contain_text('다른 방식')
         expect(page.locator('#collectionResults')).to_contain_text('개발자에게 연락해 확인해 주세요')
         page.screenshot(path=str(ROOT/'output'/'v012_approval_desktop.png'),full_page=True)

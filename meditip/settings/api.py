@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 import yaml
 
 from meditip.core.db import connect, get_edition
+from meditip.core.messages import MessageError
 from meditip.review.ai_review import configured as ai_configured
 from meditip.review.groups import list_groups
 from meditip.settings.settings import (
@@ -61,7 +62,7 @@ def route_post_api_files_open(self, ctx, p, obj):
     try:
         managed.open_folder()
     except OSError as exc:
-        raise ValueError("탐색기 실행 실패 · 경로 복사로 직접 열어 주세요.") from exc
+        raise MessageError('FILE_EXPLORER_FAILED') from exc
     self._json({"ok": True, "path": str(managed.root)})
     return
 
@@ -91,7 +92,7 @@ def route_post_api_settings_sources_save(self, ctx, p, obj):
     with lock, connect(db_path) as con:
         key, url = obj.get("key"), obj.get("url")
         if key not in configured or not isinstance(url, str):
-            raise ValueError("Unknown source")
+            raise MessageError('SOURCE_UNKNOWN')
         parsed = urlsplit(url.strip())
         if (
             parsed.scheme not in ("http", "https")
@@ -99,9 +100,7 @@ def route_post_api_settings_sources_save(self, ctx, p, obj):
             or parsed.username
             or parsed.password
         ):
-            raise ValueError(
-                "주소는 http:// 또는 https:// 로 시작하는 올바른 URL이어야 합니다."
-            )
+            raise MessageError('SOURCE_URL_INVALID')
         url = url.strip()
         text = sources_path.read_text(encoding="utf8")
         pattern = re.compile(
@@ -111,7 +110,7 @@ def route_post_api_settings_sources_save(self, ctx, p, obj):
             lambda m: m.group(1) + url + m.group(2), text, count=1
         )
         if count != 1:
-            raise ValueError("config/sources.yaml에서 해당 수집원을 찾지 못했습니다.")
+            raise MessageError('SOURCE_CONFIG_MISSING')
         sources_path.write_text(text2, encoding="utf8")
         configured[key]["url"] = url
         self._json(
@@ -151,7 +150,7 @@ def route_post_api_settings_sources_add(self, ctx, p, obj):
                 or len(name.strip()) > 60
                 or not isinstance(url, str)
             ):
-                raise ValueError("수집원 이름과 구분, 주소를 확인해 주세요.")
+                raise MessageError('SOURCE_FIELDS_INVALID')
             name, url = name.strip(), url.strip()
             parsed = urlsplit(url)
             if (
@@ -162,11 +161,9 @@ def route_post_api_settings_sources_add(self, ctx, p, obj):
                 or '"' in url
                 or '"' in name
             ):
-                raise ValueError(
-                    "주소는 http:// 또는 https:// 로 시작하는 올바른 URL이어야 합니다."
-                )
+                raise MessageError('SOURCE_URL_INVALID')
             if any(v["url"] == url for v in configured.values()):
-                raise ValueError("이미 등록된 주소입니다.")
+                raise MessageError('SOURCE_DUPLICATED')
             base = "custom_" + re.sub(
                 r"[^a-z0-9]+", "_", parsed.hostname.lower()
             ).strip("_")
@@ -183,7 +180,7 @@ def route_post_api_settings_sources_add(self, ctx, p, obj):
             line = f'      - {{key: "{key}", label: "{name}", url: "{url}"{extra}}}\n'
             marker = "  industry:\n" if group == "mfds" else "    html_sections:"
             if marker not in text:
-                raise ValueError("config/sources.yaml 구조를 확인해 주세요.")
+                raise MessageError('SOURCE_CONFIG_INVALID')
             text = text.replace(marker, line + marker, 1)
             spec = {
                 "key": key,
@@ -206,15 +203,13 @@ def route_post_api_settings_sources_add(self, ctx, p, obj):
         else:
             key = obj.get("key")
             if key not in configured:
-                raise ValueError("삭제할 수집원을 찾지 못했습니다.")
+                raise MessageError('SOURCE_DELETE_MISSING')
             pattern = re.compile(
                 r'^[^\n]*key:\s*"' + re.escape(key) + r'"[^\n]*\n', re.M
             )
             text2, count = pattern.subn("", text, count=1)
             if count != 1:
-                raise ValueError(
-                    "config/sources.yaml에서 해당 수집원을 찾지 못했습니다."
-                )
+                raise MessageError('SOURCE_CONFIG_MISSING')
             sources_path.write_text(text2, encoding="utf8")
             configured.pop(key)
         self._json(

@@ -13,9 +13,8 @@ from meditip.collect.source_links import (
 from meditip.core.db import connect, edition_rows, ensure_edition, get_edition
 from meditip.core.edition_state import require_draft
 from meditip.core.messages import (
-    EDITION_ID_FORMAT,
-    EDITION_ID_PERIOD_LINKED,
-    EDITION_SWITCH_WHILE_WORKING,
+    MessageError,
+    error_payload,
 )
 from meditip.core.request_validation import validate_dates as _dates
 from meditip.edit.edit import (
@@ -117,10 +116,10 @@ def route_post_api_edition_select(self, ctx, p, obj):
     lock = ctx.jobs.lock
     target = obj.get("edition_id")
     if not isinstance(target, str):
-        raise ValueError("Select an edition")
+        raise MessageError('EDITION_SELECTION_REQUIRED')
     with lock:
         if ctx.jobs.busy_locked():
-            self._json({"error": EDITION_SWITCH_WHILE_WORKING}, 409)
+            self._json(error_payload('EDITION_SWITCH_WHILE_WORKING'), 409)
             return
         with connect(db_path) as con:
             get_edition(con, target)
@@ -138,24 +137,24 @@ def route_post_api_edition_new(self, ctx, p, obj):
     _dates(start, end)
     count = obj.get("target", 4)
     if isinstance(count, bool) or not isinstance(count, int) or not 0 <= count <= 100:
-        raise ValueError("Target must be an integer 0..100")
+        raise MessageError('TOP_TARGET_INVALID')
     title = obj.get("title") or f"{start}~{end}"
     if not isinstance(title, str) or len(title) > 120:
-        raise ValueError("Invalid edition title")
+        raise MessageError('EDITION_TITLE_INVALID')
     with lock:
         if ctx.jobs.busy_locked():
             self._json(
-                {"error": "Cannot switch edition during collection or analysis"}, 409
+                error_payload('EDITION_SWITCH_WHILE_WORKING'), 409
             )
             return
         eid = obj.get("edition_id") or f"edition-{start}-{end}"
         if not isinstance(eid, str) or not re.fullmatch(r"[0-9A-Za-z_-]{4,72}", eid):
-            raise ValueError(EDITION_ID_FORMAT)
+            raise MessageError('EDITION_ID_FORMAT')
         with connect(db_path) as con:
             ensure_edition(con, eid, start, end, title, count)
             actual = get_edition(con, eid)
             if (actual["period_start"], actual["period_end"]) != (start, end):
-                raise ValueError(EDITION_ID_PERIOD_LINKED)
+                raise MessageError('EDITION_ID_PERIOD_LINKED')
             if actual["status"] == "draft":
                 rules = yaml.safe_load(editorial_path.read_text(encoding="utf8"))
                 prepare(con, eid, with_groups(con, rules))
@@ -212,7 +211,7 @@ def route_post_api_target(self, ctx, p, obj):
         require_draft(con, active["edition"])
         num = obj["count"]
         if isinstance(num, bool) or not isinstance(num, int) or not 0 <= num <= 100:
-            raise ValueError("Target must be an integer 0..100")
+            raise MessageError('TOP_TARGET_INVALID')
         con.execute(
             "UPDATE editions SET top_target=? WHERE id=?", (num, active["edition"])
         )

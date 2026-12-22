@@ -11,19 +11,19 @@ function renderReviewProcess(counts,top,analysed,media){
  const el=$('reviewProcess');if(!el)return;
  const included=counts.included, confirmed=db.edition.status==='confirmed';
  const steps=[
-  ['추천 후보 확인',counts.recommended+'건',counts.recommended?'done':'wait','recommended'],
-  ['TOP 후보 선정',top.length+'건 / 상한 '+db.edition.top_target+'건',top.length?'done':'current','included'],
-  ['수록 목록 확인',included+'건',included?'done':'wait','included'],
-  ['미리보기·확정',confirmed?'확정 완료':'확정 전',confirmed?'done':(top.length&&included?'current':'wait'),'preview']];
- const next=confirmed?'확정된 회차입니다. 미리보기에서 결과를 확인하세요.'
-  :!counts.recommended&&!media.length?'먼저 자료 수집 화면에서 기사를 수집해 주세요.'
-  :!top.length?'추천 후보를 살펴보고 주요 기사를 TOP 후보로 선정해 주세요.'
-  :!included?'수록 목록에서 본문에 실을 자료를 확인해 주세요.'
-  :'미리보기에서 확인한 뒤 최종 확정해 주세요.';
- const stateLabel={done:'완료',current:'진행 중',wait:'대기'};
+  [uiText("UI_REVIEW_033"),counts.recommended+uiText("UI_COLLECT_035"),counts.recommended?'done':'wait','recommended'],
+  [uiText("UI_REVIEW_034"),top.length+uiText("UI_REVIEW_035")+db.edition.top_target+uiText("UI_COLLECT_035"),top.length?'done':'current','included'],
+  [uiText("UI_REVIEW_036"),included+uiText("UI_COLLECT_035"),included?'done':'wait','included'],
+  [uiText("UI_REVIEW_037"),confirmed?uiText("UI_REVIEW_038"):uiText("UI_REVIEW_039"),confirmed?'done':(top.length&&included?'current':'wait'),'preview']];
+ const next=confirmed?uiText("UI_REVIEW_040")
+  :!counts.recommended&&!media.length?uiText("UI_REVIEW_041")
+  :!top.length?uiText("UI_REVIEW_042")
+  :!included?uiText("UI_REVIEW_043")
+  :uiText("UI_REVIEW_044");
+ const stateLabel={done:uiText("UI_REVIEW_045"),current:uiText("UI_REVIEW_046"),wait:uiText("UI_COLLECT_063")};
  el.innerHTML='<div class="process-steps">'+steps.map(([label,count,state,go],i)=>
   '<button type="button" class="process-step is-'+state+'" data-process-go="'+go+'"><span class="process-num">'+(i+1)+'</span><span class="process-label">'+label+'</span><span class="process-count">'+count+'</span><span class="process-state">'+stateLabel[state]+'</span></button>'+(i<steps.length-1?'<span class="process-arrow">→</span>':'')).join('')
-  +'</div><p class="process-next">다음 할 일: '+esc(next)+'</p>';
+  +("</div>"+"<p class=\"process-next\">"+uiText("UI_REVIEW_047"))+esc(next)+'</p>';
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-process-go]');if(!b)return;

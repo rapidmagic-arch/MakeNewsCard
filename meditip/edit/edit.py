@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from meditip.core.db import canonical_url, edition_rows, save_item
 from meditip.core.edition_state import require_draft
-from meditip.core.messages import REQUIRED_ITEM_CANNOT_EXCLUDE
+from meditip.core.messages import MessageError
 from meditip.review.review import prepare
 
 
@@ -22,21 +22,21 @@ def update_decision(con, edition_id, item_id, changes):
     }
     unknown = set(changes) - valid
     if unknown:
-        raise ValueError("Unknown editorial fields: " + ",".join(sorted(unknown)))
+        raise MessageError('EDITORIAL_FIELDS_UNKNOWN', diagnostic="Unknown editorial fields: " + ",".join(sorted(unknown)))
     row = con.execute(
         """SELECT d.*,i.mandatory,i.source_group FROM decisions d JOIN items i ON i.id=d.item_id
                       WHERE d.edition_id=? AND d.item_id=?""",
         (edition_id, item_id),
     ).fetchone()
     if row is None:
-        raise ValueError("Edition item not found")
+        raise MessageError('EDITION_ITEM_NOT_FOUND')
     if "company_selected" in changes and (
         row["source_group"] != "industry"
         or not isinstance(changes["company_selected"], bool)
     ):
-        raise ValueError("Only industry articles may be selected for company news")
+        raise MessageError('COMPANY_SELECTION_INVALID')
     if row["mandatory"] and changes.get("include_detail") is False:
-        raise ValueError(REQUIRED_ITEM_CANNOT_EXCLUDE)
+        raise MessageError('REQUIRED_ITEM_CANNOT_EXCLUDE')
     if changes.get("section_override") is not None:
         section = str(changes["section_override"])
         permitted = {
@@ -48,7 +48,7 @@ def update_decision(con, edition_id, item_id, changes):
             "drug": "drug.",
         }.get(row["source_group"], "")
         if not permitted or not section.startswith(permitted):
-            raise ValueError("Section is incompatible with original source group")
+            raise MessageError('SECTION_INCOMPATIBLE')
     if "include_detail" in changes:
         changes["detail_reviewed"] = 1
     if "section_override" in changes:
@@ -58,14 +58,14 @@ def update_decision(con, edition_id, item_id, changes):
             changes[flag] = int(bool(changes[flag]))
     if "top_rank" in changes and changes["top_rank"] is not None:
         if not isinstance(changes["top_rank"], int) or changes["top_rank"] < 1:
-            raise ValueError("rank must be a positive integer")
+            raise MessageError('TOP_RANK_INVALID')
     for text_field in ("summary_override", "title_override"):
         if (
             text_field in changes
             and changes[text_field] is not None
             and len(changes[text_field]) > 2000
         ):
-            raise ValueError("Text too long")
+            raise MessageError('TEXT_TOO_LONG')
     if changes:
         columns = ",".join(f"{k}=?" for k in changes)
         con.execute(
@@ -78,10 +78,10 @@ def update_decision(con, edition_id, item_id, changes):
 def set_top_order(con, edition_id, ids):
     require_draft(con, edition_id)
     if len(ids) != len(set(ids)):
-        raise ValueError("Duplicate IDs")
+        raise MessageError('ARTICLE_DUPLICATE_IDS')
     available = {x["id"] for x in edition_rows(con, edition_id)}
     if not set(ids).issubset(available):
-        raise ValueError("Unknown article IDs")
+        raise MessageError('ARTICLE_IDS_UNKNOWN')
     con.execute(
         "UPDATE decisions SET top_selected=0,top_rank=NULL WHERE edition_id=?",
         (edition_id,),
@@ -104,7 +104,7 @@ def register_company(con, edition_id, payload, config=None):
             or len(value.strip()) > limit
             or (required and not value.strip())
         ):
-            raise ValueError("Invalid company news " + key)
+            raise MessageError('COMPANY_FIELD_INVALID', diagnostic="Invalid company news " + key)
         return value.strip()
 
     # Operator-supplied news: only title and a usable URL are required.
@@ -113,14 +113,14 @@ def register_company(con, edition_id, payload, config=None):
     try:
         title = field("title", 500)
     except ValueError:
-        raise ValueError("기사 제목을 입력해 주세요.")
+        raise MessageError('ARTICLE_TITLE_REQUIRED')
     try:
         url = canonical_url(field("url", 2000))
     except ValueError:
-        raise ValueError("원문 URL을 http(s) 주소로 입력해 주세요.")
+        raise MessageError('ARTICLE_URL_INVALID')
     parsed = urlsplit(url)
     if not parsed.hostname or parsed.username or parsed.password:
-        raise ValueError("원문 URL을 http(s) 주소로 입력해 주세요.")
+        raise MessageError('ARTICLE_URL_INVALID')
     publisher = field("publisher", 100, False)
     published = field("published_at", 10, False) or None
     if published:
@@ -129,7 +129,7 @@ def register_company(con, edition_id, payload, config=None):
         except ValueError:
             valid = False
         if not valid:
-            raise ValueError("기사 날짜 형식을 확인해 주세요.")
+            raise MessageError('ARTICLE_DATE_INVALID')
     summary = field("summary", 2000, False)
     previous = next(
         (
@@ -140,13 +140,11 @@ def register_company(con, edition_id, payload, config=None):
         None,
     )
     if previous:
-        raise ValueError(
-            "현재 회차에 이미 등록된 기사입니다. 기사 상세 편집에서 메디팁 주요 소식으로 선정하세요."
-        )
+        raise MessageError('COMPANY_ALREADY_REGISTERED')
     if con.execute(
         "SELECT 1 FROM items WHERE source_group='company' AND url=?", (url,)
     ).fetchone():
-        raise ValueError("이미 등록된 회사 소식 URL입니다. 기존 원본을 확인하세요.")
+        raise MessageError('COMPANY_URL_DUPLICATED')
     iid = save_item(
         con,
         {
@@ -208,7 +206,7 @@ def set_company_order(con, edition_id, ids):
         or len(ids) != len(expected)
         or set(ids) != expected
     ):
-        raise ValueError("회사 소식 순서가 현재 회차와 일치하지 않습니다.")
+        raise MessageError('COMPANY_ORDER_MISMATCH')
     for rank, iid in enumerate(ids, 1):
         con.execute(
             "UPDATE decisions SET company_rank=? WHERE edition_id=? AND item_id=?",

@@ -6,6 +6,7 @@ from meditip.collect.common import norm_date
 from meditip.collect.media import medicaltimes_article_id
 from meditip.core.db import edition_rows, save_item
 from meditip.core.edition_state import require_draft
+from meditip.core.messages import MessageError
 from meditip.core.metadata_quality import title_needs_review
 from meditip.review.ai_review import review_payload
 
@@ -211,7 +212,7 @@ def bulk_industry(con, edition_id, mode, ids=None, value=None):
         "set_inclusion",
     }
     if mode not in allowed:
-        raise ValueError("Unknown industry bulk operation")
+        raise MessageError('BULK_OPERATION_INVALID')
     rows = {
         r["id"]: r
         for r in edition_rows(con, edition_id)
@@ -227,10 +228,10 @@ def bulk_industry(con, edition_id, mode, ids=None, value=None):
     ):
         selected = ids
     else:
-        raise ValueError("Invalid industry item IDs")
+        raise MessageError('INDUSTRY_IDS_INVALID')
     if mode == "set_inclusion":
         if ids is None or not ids or not isinstance(value, bool):
-            raise ValueError("Select specific articles and an inclusion value")
+            raise MessageError('BULK_SELECTION_REQUIRED')
         for item_id in selected:
             con.execute(
                 "UPDATE decisions SET include_detail=?,detail_reviewed=1 WHERE edition_id=? AND item_id=?",
@@ -352,7 +353,7 @@ def prepare(con, edition_id, config=None, extra_ids=None):
     # observed during this edition's collection may enter as undated candidates.
     known_ids = list(dict.fromkeys(extra_ids or []))
     if len(known_ids) > 5000 or any(not isinstance(x, str) for x in known_ids):
-        raise ValueError("Invalid collection provenance IDs")
+        raise MessageError('PROVENANCE_IDS_INVALID')
     sql = "SELECT * FROM items WHERE published_at BETWEEN ? AND ?"
     params = [edition["period_start"], edition["period_end"]]
     if known_ids:
@@ -391,12 +392,12 @@ def import_ai(con, edition_id, payload):
     rows = {r["id"]: r for r in edition_rows(con, edition_id)}
     analyses = payload.get("items", [])
     if not isinstance(analyses, list):
-        raise ValueError("items must be an array")
+        raise MessageError('AI_ITEMS_ARRAY_INVALID')
     if payload.get("edition_id") not in (None, edition_id):
-        raise ValueError("AI analysis belongs to another edition")
+        raise MessageError('AI_WRONG_EDITION')
     ids = [x.get("id") for x in analyses if isinstance(x, dict)]
     if len(ids) != len(analyses) or len(set(ids)) != len(ids):
-        raise ValueError("AI analysis item IDs are duplicated or invalid")
+        raise MessageError('AI_INVALID_IDS')
     if payload.get("input_sha256"):
         # JSON may represent either the full exported candidate set or a selected subset.
         hashes = {
@@ -404,31 +405,29 @@ def import_ai(con, edition_id, payload):
             review_payload(con, edition_id)["input_sha256"],
         }
         if payload["input_sha256"] not in hashes:
-            raise ValueError(
-                "AI analysis references outdated or different source records"
-            )
+            raise MessageError('AI_STALE_SOURCE')
     touched = 0
     for item in analyses:
         id = item.get("id")
         if id not in rows:
-            raise ValueError("AI output references unknown item: " + str(id))
+            raise MessageError('AI_ITEM_UNKNOWN', diagnostic="AI output references unknown item: " + str(id))
         score = item.get("score")
         if score is not None and (
             not isinstance(score, (float, int)) or not 0 <= score <= 100
         ):
-            raise ValueError("score must be 0..100")
+            raise MessageError('AI_SCORE_INVALID')
         summary = item.get("summary")
         if summary is not None and (
             not isinstance(summary, str) or len(summary) > 2500
         ):
-            raise ValueError("Invalid summary")
+            raise MessageError('SUMMARY_INVALID')
         relevance = item.get("relevance")
         if relevance is not None and relevance not in (
             "relevant",
             "irrelevant",
             "review_needed",
         ):
-            raise ValueError("Invalid AI relevance value")
+            raise MessageError('AI_RELEVANCE_INVALID')
         section = item.get("section")
         if section and not str(section).startswith(
             {
@@ -440,7 +439,7 @@ def import_ai(con, edition_id, payload):
                 "drug": "drug.",
             }.get(rows[id]["source_group"], "__invalid__")
         ):
-            raise ValueError("AI section incompatible with source group: " + str(id))
+            raise MessageError('AI_SECTION_INCOMPATIBLE', diagnostic="AI section incompatible with source group: " + str(id))
         con.execute(
             """UPDATE decisions SET ai_score=?,ai_reason=?,ai_summary=?,ai_section=?,ai_recommended=?,ai_relevance=?
                      WHERE edition_id=? AND item_id=?""",
@@ -475,10 +474,10 @@ def repair_medicaltimes_metadata(
         or row["source_key"] != "medicaltimes"
         or not medicaltimes_article_id(row["url"])
     ):
-        raise ValueError("현재 회차의 메디칼타임즈 기사만 원문 재확인할 수 있습니다.")
+        raise MessageError('ARTICLE_RECHECK_UNSUPPORTED')
     row = dict(row)
     if row["content_sha"] != expected_sha:
-        raise ValueError("원본이 변경되었습니다. 다시 확인하세요.")
+        raise MessageError('ARTICLE_SOURCE_CHANGED')
     title = metadata["title"]
     published = metadata["published_at"]
     if (
@@ -486,7 +485,7 @@ def repair_medicaltimes_metadata(
         or not isinstance(published, str)
         or norm_date(published) != published
     ):
-        raise ValueError("원문 메타데이터 검증 실패")
+        raise MessageError('ARTICLE_METADATA_INVALID')
     changed = (
         title != row["title"]
         or published != row["published_at"]

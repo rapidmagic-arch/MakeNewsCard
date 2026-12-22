@@ -145,9 +145,21 @@ with sync_playwright() as pl:
     ]})""")
     problem=page.locator('#collectionResults')
     assert problem.is_visible()
-    assert 'No article links parsed' in problem.inner_text()
-    assert 'HTTPError: 500' in problem.inner_text()
+    assert '기사 목록을 읽지 못했습니다' in problem.inner_text()
+    assert 'No article links parsed' not in problem.inner_text()
+    assert '자료 수집에 실패했습니다' in problem.inner_text()
+    assert 'HTTPError: 500' not in problem.inner_text()
     assert 'Page coverage unverified' not in problem.inner_text()
+    page.evaluate("""() => showCollection({state:'finished',processed:2,total:2,results:[
+      {source:'press',status:'partial',records:6,pages:2,save_counts:{new:6},issue_details:[
+        {code:'COLLECTION_COVERAGE_UNVERIFIED',severity:'info',message:'전체 범위 안내'},
+        {code:'COLLECTION_LIMIT_REACHED',severity:'warning',message:'최신 6건까지만 가져왔습니다.'}]},
+      {source:'guides_staff',status:'partial',records:0,pages:1,issue_details:[
+        {code:'COLLECTION_EMPTY_FIRST_PAGE',severity:'warning',message:'기사 목록을 읽지 못했습니다.'}]}
+    ]})""")
+    assert '최신 6건까지만 가져왔습니다.' in problem.inner_text()
+    assert '기사 목록을 읽지 못했습니다.' in problem.inner_text()
+    assert '전체 범위 안내' not in problem.inner_text()
     assert page.evaluate("getComputedStyle(document.querySelector('#collectionResults')).overflowY")=='auto'
     page.evaluate("""() => showCollection({state:'finished',processed:3,total:3,results:[
       {source:'official_live_clinical',status:'success',records:34,official_total:34,save_counts:{new:34,unchanged:0,changed:0}},

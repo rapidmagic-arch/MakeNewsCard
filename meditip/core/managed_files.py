@@ -1,9 +1,13 @@
 """Portable user files, separate from bundled assets and the database."""
+
 import hashlib
 import os
 import re
 import tempfile
 from pathlib import Path
+
+from meditip.core.messages import MessageError, message
+
 
 def safe_stem(value):
     name=str(value or '').replace('\\','/').rsplit('/',1)[-1]
@@ -25,21 +29,21 @@ class ManagedFiles:
     def directory(self,relative):
         path=self.root/relative
         if not path.resolve().is_relative_to(self.root.resolve()):
-            raise ValueError('Managed folder outside workspace')
+            raise MessageError('MANAGED_FOLDER_OUTSIDE')
         path.mkdir(parents=True,exist_ok=True)
         return path
     def save(self,relative,name,content,extension):
-        if not isinstance(content,bytes):raise TypeError('Managed file must be bytes')
+        if not isinstance(content,bytes):raise TypeError(message('FILE_BYTES_REQUIRED'))
         if extension not in ('.jpg','.png','.csv','.json','.html'):
-            raise ValueError('Unsupported managed file type')
+            raise MessageError('MANAGED_FILE_TYPE_INVALID')
         folder=self.directory(relative)
         stem=safe_stem(Path(str(name or 'file').replace('\\','/')).stem)
         digest=hashlib.sha256(content).hexdigest()[:20]
         path=folder/(stem+'-'+digest+extension)
         if not path.resolve().is_relative_to(self.root.resolve()):
-            raise ValueError('Managed file outside workspace')
+            raise MessageError('MANAGED_FILE_OUTSIDE')
         if path.exists():
-            if path.read_bytes()!=content:raise OSError('Managed file hash collision')
+            if path.read_bytes()!=content:raise OSError(message('FILE_HASH_COLLISION'))
         else:
             fd,tmp=tempfile.mkstemp(prefix='.write-',dir=folder)
             try:
@@ -55,16 +59,16 @@ class ManagedFiles:
         return self.save('exports/'+edition_folder(eid)+'/'+category,name,content,extension)
     def brand_image(self,role,image):
         import base64
-        if role not in ('logo','banner','footer'):raise ValueError('Invalid image role')
+        if role not in ('logo','banner','footer'):raise MessageError('IMAGE_ROLE_INVALID')
         mime,encoded=image.split(',',1)
         extension='.png' if mime=='data:image/png;base64' else '.jpg'
         return self.save('branding/custom/'+role,role,base64.b64decode(encoded,validate=True),extension)
     def open_folder(self):
         """Request Explorer explicitly; successful process launch is not window visibility."""
-        if os.name!='nt':raise ValueError('Windows에서만 폴더 열기를 지원합니다.')
+        if os.name!='nt':raise MessageError('WINDOWS_FOLDER_ONLY')
         import subprocess
         explorer=Path(os.environ.get('SystemRoot',r'C:\Windows'))/'explorer.exe'
-        if not explorer.is_file():raise OSError('Windows Explorer not found')
+        if not explorer.is_file():raise OSError(message('EXPLORER_NOT_FOUND'))
         subprocess.Popen([str(explorer),str(self.root)],cwd=str(self.root),
                          stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     def info(self):

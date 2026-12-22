@@ -5,6 +5,8 @@ import re
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, quote, urlsplit
 
+from meditip.core.messages import MessageError, error_payload, exception_payload
+
 
 class LocalHandler(BaseHTTPRequestHandler):
     context = None
@@ -54,7 +56,7 @@ class LocalHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         ctx = self.context
         if not self._local_host():
-            self._json({"error": "Localhost only"}, 403)
+            self._json(error_payload("LOCALHOST_ONLY"), 403)
             return
         p = urlsplit(self.path).path
         if (
@@ -64,7 +66,7 @@ class LocalHandler(BaseHTTPRequestHandler):
                 and parse_qs(urlsplit(self.path).query).get("download") == ["1"]
             )
         ) and self.headers.get("Sec-Fetch-Site") == "cross-site":
-            self._json({"error": "Cross-site export not allowed"}, 403)
+            self._json(error_payload("CROSS_SITE_EXPORT_BLOCKED"), 403)
             return
         try:
             if p == "/":
@@ -101,43 +103,43 @@ class LocalHandler(BaseHTTPRequestHandler):
                 if cover_path.is_file():
                     self._respond(200, cover_path.read_bytes(), "image/svg+xml")
                     return
-                self._json({"error": "Cover not found"}, 404)
+                self._json(error_payload("COVER_NOT_FOUND"), 404)
                 return
             route = self.get_routes.get(p)
             if route is None:
-                self._json({"error": "Not found"}, 404)
+                self._json(error_payload("RESOURCE_NOT_FOUND"), 404)
                 return
             route(self, ctx, p)
-        except OSError:
+        except OSError as exc:
             self._json(
-                {
-                    "error": "관리 파일 저장 또는 읽기 실패 · 폴더 권한 및 여유 공간을 확인하세요."
-                },
+                exception_payload(
+                    exc, context=urlsplit(self.path).path, fallback="FILE_IO_FAILED"
+                ),
                 500,
             )
         except (ValueError, KeyError, TypeError) as exc:
-            self._json({"error": str(exc)}, 400)
+            self._json(exception_payload(exc, context=urlsplit(self.path).path), 400)
 
     def do_POST(self):
         ctx = self.context
         port = ctx.port
         token = ctx.token
         if not self._local_host():
-            self._json({"error": "Localhost only"}, 403)
+            self._json(error_payload("LOCALHOST_ONLY"), 403)
             return
         if (
             self.headers.get("X-Local-Token") != token
             or self.headers.get("Content-Type", "").split(";")[0].strip()
             != "application/json"
         ):
-            self._json({"error": "Unauthorized local edit"}, 403)
+            self._json(error_payload("LOCAL_EDIT_UNAUTHORIZED"), 403)
             return
         origin = self.headers.get("Origin", "")
         if origin and origin not in (
             f"http://127.0.0.1:{port}",
             f"http://localhost:{port}",
         ):
-            self._json({"error": "Unexpected Origin"}, 403)
+            self._json(error_payload("ORIGIN_UNEXPECTED"), 403)
             return
         try:
             n = int(self.headers.get("Content-Length", "0") or 0)
@@ -152,25 +154,25 @@ class LocalHandler(BaseHTTPRequestHandler):
                 )
             )
             if not 0 < n <= max_payload:
-                raise ValueError("Bad payload size")
+                raise MessageError("PAYLOAD_SIZE_INVALID")
             obj = json.loads(self.rfile.read(n))
             if not isinstance(obj, dict):
-                raise ValueError("JSON object required")
+                raise MessageError("JSON_OBJECT_REQUIRED")
             p = urlsplit(self.path).path
             route = self.post_routes.get(p)
             if route is None:
-                self._json({"error": "Unknown endpoint"}, 404)
+                self._json(error_payload("ENDPOINT_UNKNOWN"), 404)
                 return
             route(self, ctx, p, obj)
-        except OSError:
+        except OSError as exc:
             self._json(
-                {
-                    "error": "관리 파일 저장 또는 읽기 실패 · 폴더 권한 및 여유 공간을 확인하세요."
-                },
+                exception_payload(
+                    exc, context=urlsplit(self.path).path, fallback="FILE_IO_FAILED"
+                ),
                 500,
             )
         except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
-            self._json({"error": str(exc)}, 400)
+            self._json(exception_payload(exc, context=urlsplit(self.path).path), 400)
 
     def log_message(self, *args):
         pass

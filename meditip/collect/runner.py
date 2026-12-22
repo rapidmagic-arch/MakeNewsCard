@@ -3,29 +3,45 @@
 실제 파싱은 mfds(식약처), media(언론), approval(승인·허가),
 common(공통)에 있다.
 """
-import json
-import re
+
 import time
-from datetime import datetime, timezone
 from urllib.parse import parse_qs, urljoin, urlparse
+
 import requests
 from bs4 import BeautifulSoup
-from meditip.collect.common import (ARTICLE_RE, DATE_RE, MAX_RECORDS_PER_SOURCE,
-    ERROR_TEXT_LIMIT, MAX_RECORDS_LIMIT,
-    MAX_SCAN_PAGES, PAGINATION_LABELS, PARSE_LABELS, SOURCE_PROFILES, UA,
-    _known_list_url, _linked_title, _listed_date, _list_current_page,
-    _list_form_url, _page_param, _page_query_url, _pagination_extra_params,
-    _short_date_with_period_year, get, list_next_url, norm_date, parse_feed,
-    read_timeout_for, source_profile, source_specs)
-from meditip.collect.mfds import (_mfds_click_rows, _mfds_click_seq,
-    mfds_canonical_link, mfds_list_url, mfds_post_key, mfds_rss_ids,
-    mfds_rss_records)
-from meditip.collect.media import (fetch_medicaltimes_detail, medicaltimes_article_id,
-    medicaltimes_next_url, normalize_start_url, parse_medicaltimes_detail,
-    parse_medicaltimes_list)
-from meditip.collect.approval import import_approval_bytes, import_approval_csv
+
+from meditip.collect.common import (
+    ARTICLE_RE,
+    MAX_RECORDS_LIMIT,
+    MAX_RECORDS_PER_SOURCE,
+    MAX_SCAN_PAGES,
+    _known_list_url,
+    _linked_title,
+    _listed_date,
+    get,
+    list_next_url,
+    read_timeout_for,
+    source_profile,
+)
+from meditip.collect.media import (
+    normalize_start_url,
+    parse_medicaltimes_list,
+)
+from meditip.collect.mfds import (
+    _mfds_click_rows,
+    mfds_canonical_link,
+    mfds_list_url,
+    mfds_post_key,
+    mfds_rss_ids,
+    mfds_rss_records,
+)
 from meditip.core.db import log_run, save_item
-from meditip.core.metadata_quality import strip_rank_prefix
+from meditip.core.messages import (
+    MessageError,
+    exception_payload,
+    log_diagnostic,
+    message,
+)
 
 
 def parse_public_list(content,base,source_key,source_group,section,period=None):
@@ -64,18 +80,21 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
     separate official-total path and are not capped here.
     """
     if isinstance(max_records,bool) or not isinstance(max_records,int) or not 1<=max_records<=MAX_RECORDS_LIMIT:
-        raise ValueError(f'max_records must be 1..{MAX_RECORDS_LIMIT}')
+        raise MessageError('RECORD_LIMIT_INVALID', limit=MAX_RECORDS_LIMIT)
     session=session or requests.Session()
     key=spec['key'];grp=spec['group']
     domain=urlparse(spec['url']).hostname
-    records=[];pages=0;issues=[];status='partial'
+    records=[];pages=0;issues=[];issue_details=[];status='partial'
+    def add_issue(code, severity='warning', **params):
+        text = message(code, **params)
+        issues.append(text)
+        issue_details.append({'code': code, 'severity': severity, 'message': text})
     seen=set();duplicate_rows=0;undated=0;truncated=False
     audit={'mode':mode,'period':{'start':start,'end':end},'max_records':max_records,'profile':source_profile(spec)}
-    cap_issue=f'최신 {max_records}건까지만 가져왔습니다. 기간 안 자료가 더 있어 기간 전체를 다 읽지 못했습니다.'
     try:
         if mode=='rss':
             if grp!='mfds' or not mfds_rss_ids(spec):
-                raise ValueError('RSS mapping not configured for this source')
+                raise MessageError('RSS_MAPPING_MISSING')
             feed_records,feeds=mfds_rss_records(session,spec,domain);pages+=feeds
             for item in feed_records:
                 if item['published_at'] is not None and not (start<=item['published_at']<=end):
@@ -87,8 +106,8 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
                     truncated=True;break
                 seen.add(identity);records.append(item)
                 if item['published_at'] is None:undated+=1
-            if truncated:issues.append(cap_issue)
-            issues.append('RSS discovery only; list-page coverage must be checked independently')
+            if truncated:add_issue('COLLECTION_LIMIT_REACHED', limit=max_records)
+            add_issue('RSS_DISCOVERY_ONLY', 'info')
         else:
             next_url=normalize_start_url(_known_list_url(spec),key);seen_urls=set();prev_signature=None
             for page in range(1,MAX_SCAN_PAGES+1):
@@ -103,7 +122,8 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
                         # 게시판 직접 수집이 실패한 경우에만 공식 RSS로 대체한다.
                         try:
                             feed_records,feeds=mfds_rss_records(session,spec,domain);pages+=feeds
-                        except Exception:
+                        except Exception as exc:
+                            log_diagnostic(exc, context='rss_fallback:'+key)
                             feed_records=[]
                         for item in feed_records:
                             published=item['published_at']
@@ -116,17 +136,17 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
                             seen.add(identity);records.append(item)
                             if published is None:undated+=1
                         if records or feed_records:
-                            issues.append('게시판 목록을 읽지 못해 공식 RSS로 수집했습니다.')
-                            if truncated:issues.append(cap_issue)
+                            add_issue('RSS_FALLBACK', 'info')
+                            if truncated:add_issue('COLLECTION_LIMIT_REACHED', limit=max_records)
                             break
                     if page==1:
-                        issues.append(f'확인 필요: {page}페이지에서 기사 목록을 읽지 못했습니다. 사이트 구조 확인이 필요합니다.')
+                        add_issue('COLLECTION_EMPTY_FIRST_PAGE', page=page)
                     break
                 signature=tuple(x['url'] for x in rows)
                 if signature==prev_signature:
                     dated=[x['published_at'] for x in rows if x['published_at']]
                     if dated and min(dated)>=start:
-                        issues.append('확인 필요: 다음 페이지가 같은 목록으로 반복되어 기간 전체를 읽지 못했습니다. 수집 URL의 페이지 파라미터를 확인해 주세요.')
+                        add_issue('COLLECTION_PAGE_REPEAT')
                     break # site ignored the page parameter; further pages repeat
                 prev_signature=signature
                 fresh=0;remaining=False
@@ -144,24 +164,24 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
                     if published is None:undated+=1
                 dated=[x['published_at'] for x in rows if x['published_at']]
                 if len(records)>=max_records and (remaining or (dated and min(dated)>=start)):
-                    truncated=True;issues.append(cap_issue);break
+                    truncated=True;add_issue('COLLECTION_LIMIT_REACHED', limit=max_records);break
                 if dated and max(dated)<start:
                     break # whole page older than the period: period start reached
                 if len(records)>=max_records:
                     break # cap reached and this page already passed the period start
                 if page>=MAX_SCAN_PAGES:
                     if dated and min(dated)>=start:
-                        issues.append(f'확인 필요: 최대 {MAX_SCAN_PAGES}페이지까지 읽었으나 수집 기간 시작일 이전 기사에 닿지 못했습니다. 기간을 나눠 수집해 주세요.')
+                        add_issue('COLLECTION_SCAN_LIMIT', pages=MAX_SCAN_PAGES)
                     break
                 if grp=='industry':
                     nxt=list_next_url(r.content,r.url,seen_urls,page_fallback=source_profile(spec)['pagination']=='page_param')
                     if nxt is None:
                         if dated and min(dated)>=start:
-                            issues.append('확인 필요: 기간 안 기사가 더 있을 수 있으나 다음 페이지 링크를 찾지 못했습니다.')
+                            add_issue('COLLECTION_NEXT_LINK_MISSING')
                         break
                     next_url=nxt
                 time.sleep(delay)
-            issues.append('Page coverage unverified; cannot mark complete automatically')
+            add_issue('COLLECTION_COVERAGE_UNVERIFIED', 'info')
             # Compare only overlapping observed RSS/board IDs. RSS may be truncated.
             if grp=='mfds' and mfds_rss_ids(spec):
                 try:
@@ -175,39 +195,42 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
                                              'board_identified':len(board_ids),
                                              'rss_not_on_board':[f'm_{b}:seq={seq}' for b,seq in missing[:25]],
                                              'rss_not_on_board_count':len(missing)}
-                    if missing:issues.append(f'확인 필요: RSS에는 있으나 게시판 수집에서 확인되지 않은 자료가 {len(missing)}건 있습니다. 원문을 확인해 주세요.')
+                    if missing:add_issue('RSS_BOARD_MISSING', count=len(missing))
                 except Exception as exc:
                     audit['rss_crosscheck']={'status':'failed', 'error':type(exc).__name__}
-                    issues.append('RSS comparison failed: '+type(exc).__name__)
+                    log_diagnostic(exc, context='rss_crosscheck:'+key)
+                    add_issue('RSS_COMPARISON_FAILED')
             elif grp=='mfds':
                 audit['rss_crosscheck']={'status':'not_configured'}
         if key=='medicaltimes' and not records and pages and status!='failed':
-            if any('확인 필요' in x for x in issues):
+            if any(detail['severity'] == 'warning' and detail['code'] != 'COLLECTION_LIMIT_REACHED' for detail in issue_details):
                 pass
             elif undated:
-                issues.append('확인 필요: 날짜를 읽지 못한 기사가 있어 기간 안 기사인지 확정할 수 없습니다.')
+                add_issue('COLLECTION_DATE_UNVERIFIED')
             else:
-                issues.append('정상 0건: 읽은 페이지에 수집 기간 안 기사가 없습니다.')
-        if undated:issues.append(f'{undated} entries have no reliably parsed date; date coverage needs review')
+                add_issue('COLLECTION_ZERO', 'info')
+        if undated:add_issue('COLLECTION_UNDATED', count=undated)
     except Exception as exc:
-        label='조회 실패: ' if key=='medicaltimes' and pages==0 else ''
-        issues.append(label+type(exc).__name__+': '+str(exc)[:ERROR_TEXT_LIMIT]);status='failed' if pages==0 else 'partial'
+        failure = exception_payload(exc, context='collection:'+key, fallback='COLLECTION_FAILED')
+        issues.append(failure['error'])
+        issue_details.append({'code': failure['error_code'], 'severity': 'warning', 'message': failure['error']})
+        status = 'failed' if pages == 0 else 'partial'
     # Preserve usable earlier pages even if a subsequent page or cross-check fails.
     stats={'new':0,'unchanged':0,'changed':0}
     item_ids=[save_item(con,item,stats=stats) for item in records]
     con.commit()
-    audit.update(issues=issues,duplicate_rows=duplicate_rows,undated=undated,save_counts=stats,truncated=truncated)
+    audit.update(issues=issues,issue_details=issue_details,duplicate_rows=duplicate_rows,undated=undated,save_counts=stats,truncated=truncated)
     log_run(con,key,start,end,status,pages,len(records),audit,edition_id=edition_id)
     return {'source':key,'status':status,'pages':pages,'records':len(records),'item_ids':item_ids,
             'duplicate_rows':duplicate_rows,'undated':undated,'save_counts':stats,'truncated':truncated,
             'max_records':max_records,
-            'rss_crosscheck':audit.get('rss_crosscheck'), 'issues':issues}
+            'rss_crosscheck':audit.get('rss_crosscheck'), 'issues':issues, 'issue_details':issue_details}
 
 
 def import_snapshot(con,payload,source='historical_sample'):
     """Imports prior 892-derived 7-record sample as unverified historical fixture."""
     data=payload.get('records') if isinstance(payload,dict) else payload
-    if not isinstance(data,list):raise ValueError('Expected records array')
+    if not isinstance(data,list):raise MessageError('RECORDS_ARRAY_REQUIRED')
     n=0
     for r in data:
         url=r.get('original_url') or r.get('url')

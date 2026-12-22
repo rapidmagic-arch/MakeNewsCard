@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from meditip.collect.source_links import approval_search_url, resolve_source_link
 from meditip.core.db import edition_rows, get_edition
-from meditip.core.messages import UNSUPPORTED_TEMPLATE
+from meditip.core.messages import MessageError
 from meditip.edit.edit import company_output_rows
 from meditip.preview.content import (
     GROUPS,
@@ -31,7 +31,7 @@ DEFAULT_TEMPLATE = "classic"
 
 def validate_template_id(template_id):
     if not isinstance(template_id, str) or template_id not in TEMPLATES:
-        raise ValueError(UNSUPPORTED_TEMPLATE)
+        raise MessageError('UNSUPPORTED_TEMPLATE')
     return template_id
 
 

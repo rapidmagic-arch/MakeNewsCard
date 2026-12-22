@@ -1,15 +1,17 @@
 """Read-only newsletter library; viewing an archive never switches active editions."""
 
+from meditip.core.messages import MessageError
+
 
 def library_page(con, status='confirmed', search='', page=1, page_size=12):
     if status not in ('confirmed', 'draft', 'all'):
-        raise ValueError('Unknown library status')
+        raise MessageError('LIBRARY_STATUS_INVALID')
     if not isinstance(search, str) or len(search) > 100:
-        raise ValueError('Invalid library search')
+        raise MessageError('LIBRARY_SEARCH_INVALID')
     if type(page) is not int or not 1 <= page <= 100000:
-        raise ValueError('Invalid library page')
+        raise MessageError('LIBRARY_PAGE_INVALID')
     if type(page_size) is not int or not 1 <= page_size <= 24:
-        raise ValueError('Invalid library page size')
+        raise MessageError('LIBRARY_PAGE_SIZE_INVALID')
     filters=[];values=[]
     if status != 'all':
         filters.append('e.status = ?');values.append(status)
@@ -34,7 +36,7 @@ def library_page(con, status='confirmed', search='', page=1, page_size=12):
 
 def archived_html(con, edition_id):
     if not isinstance(edition_id,str) or not edition_id or len(edition_id)>120:
-        raise ValueError('Invalid edition')
+        raise MessageError('LIBRARY_EDITION_INVALID')
     row=con.execute("""SELECT c.html FROM edition_confirmations c JOIN editions e ON e.id=c.edition_id
                        WHERE c.edition_id=? AND e.status='confirmed'""",(edition_id,)).fetchone()
     return row['html'] if row else None

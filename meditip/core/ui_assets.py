@@ -4,7 +4,12 @@ Runtime and inline browser tests use the same manifest and classic-script scope.
 The entry point runs only after all feature files have loaded.
 """
 
+import json
+import re
+from html import escape
 from pathlib import Path
+
+from meditip.core.messages import USER_MESSAGES, MessageError
 
 SCRIPT_TAG = '<script src="/assets/editor.js"></script>'
 SCRIPT_FILES = (
@@ -38,15 +43,30 @@ SCRIPT_FILES = (
 
 def read_editor_script(assets_path):
     root = Path(assets_path)
-    return "\n".join((root / name).read_text(encoding="utf8") for name in SCRIPT_FILES)
+    script = "\n".join(
+        (root / name).read_text(encoding="utf8") for name in SCRIPT_FILES
+    )
+    payload = json.dumps(USER_MESSAGES, ensure_ascii=False).replace("<", r"\u003c")
+    # The same trusted catalog supplies Python and browser scripts.
+    setup = (
+        "const UI_TEXT = Object.freeze("
+        + payload
+        + ");\nfunction uiText(code){if(!(code in UI_TEXT))throw new Error('Unknown message key: '+code);return UI_TEXT[code];}\n"
+    )
+    return script.replace("'use strict';", "'use strict';\n" + setup, 1)
 
 
 def read_editor(path, inline_script=False):
     path = Path(path)
     html = path.read_text(encoding="utf8")
+    html = re.sub(
+        r"__MSG_([A-Z0-9_]+)__",
+        lambda match: escape(USER_MESSAGES[match.group(1)], quote=True),
+        html,
+    )
     if not inline_script:
         return html
     if html.count(SCRIPT_TAG) != 1:
-        raise ValueError("Missing or duplicate editor script tag")
+        raise MessageError("EDITOR_SCRIPT_INVALID")
     script = read_editor_script(path.parent / "assets")
     return html.replace(SCRIPT_TAG, "<script>" + script + "</script>")

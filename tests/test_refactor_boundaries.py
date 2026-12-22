@@ -127,7 +127,8 @@ def test_jobs_have_atomic_terminal_state(tmp_path):
             break
         time.sleep(0.01)
     assert snapshot["state"] == "failed"
-    assert "offline failure" in snapshot["error"]
+    assert snapshot["error_code"] == "AI_REVIEW_FAILED"
+    assert "offline failure" not in snapshot["error"]
     assert snapshot["finished_at"]
 
 

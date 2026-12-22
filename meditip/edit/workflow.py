@@ -8,11 +8,7 @@ from datetime import date, datetime, timezone
 from meditip.core.db import edition_rows, get_edition
 from meditip.core.edition_state import require_draft
 from meditip.core.messages import (
-    CONFIRMER_NAME_REQUIRED,
-    EMPTY_EDITION_CANNOT_CONFIRM,
-    ISSUE_NUMBER_FORMAT,
-    ISSUE_NUMBER_IN_USE,
-    NO_SELECTED_ARTICLE,
+    MessageError,
 )
 from meditip.edit.edit import company_output_rows
 from meditip.preview.content import top_output_rows
@@ -31,12 +27,12 @@ def week_label(start, end):
 def normalize_issue_number(value):
     """호수 정규화: 앞뒤 공백 제거, 연속 공백은 하나로. 내부 공백은 허용한다."""
     if not isinstance(value, str):
-        raise ValueError(ISSUE_NUMBER_FORMAT)
+        raise MessageError('ISSUE_NUMBER_FORMAT')
     normalized = " ".join(value.split())
     if len(normalized) > 30 or not re.fullmatch(
         r"[0-9A-Za-z가-힣_-]+(?: [0-9A-Za-z가-힣_-]+)*", normalized
     ):
-        raise ValueError(ISSUE_NUMBER_FORMAT)
+        raise MessageError('ISSUE_NUMBER_FORMAT')
     return normalized
 
 
@@ -79,7 +75,7 @@ def confirm(
     """Transactional one-time confirmation storing both inspectable JSON and immutable HTML."""
     ed = require_draft(con, edition_id)
     if not isinstance(confirmed_by, str) or not 1 <= len(confirmed_by.strip()) <= 80:
-        raise ValueError(CONFIRMER_NAME_REQUIRED)
+        raise MessageError('CONFIRMER_NAME_REQUIRED')
     if publication_date is None:
         publication_date = ed.get("publication_date")
     elif publication_date == "":
@@ -88,20 +84,20 @@ def confirm(
         not isinstance(publication_date, str)
         or date.fromisoformat(publication_date).isoformat() != publication_date
     ):
-        raise ValueError("Invalid publication date")
+        raise MessageError('PUBLICATION_DATE_INVALID')
     if issue_number is not None:
         issue_number = normalize_issue_number(issue_number)
         if issue_number_in_use(con, issue_number, edition_id):
-            raise ValueError(ISSUE_NUMBER_IN_USE)
+            raise MessageError('ISSUE_NUMBER_IN_USE')
     rows = edition_rows(con, edition_id)
     if not rows:
-        raise ValueError(EMPTY_EDITION_CANNOT_CONFIRM)
+        raise MessageError('EMPTY_EDITION_CANNOT_CONFIRM')
     if (
         not any(x["include_detail"] for x in rows)
         and not company_output_rows(rows)
         and not top_output_rows(rows, ed["top_target"])
     ):
-        raise ValueError(NO_SELECTED_ARTICLE)
+        raise MessageError('NO_SELECTED_ARTICLE')
     when = datetime.now(timezone.utc).isoformat(timespec="seconds")
     try:
         con.execute("BEGIN IMMEDIATE")

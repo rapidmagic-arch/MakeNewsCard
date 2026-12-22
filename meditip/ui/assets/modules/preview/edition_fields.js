@@ -6,7 +6,7 @@ function suggestIssueNumber(periodStart){
  const first=new Date(d.getFullYear(),d.getMonth(),1);
  const firstMonday=new Date(first);firstMonday.setDate(first.getDate()-((first.getDay()+6)%7));
  const week=Math.floor((d-firstMonday)/(7*86400000))+1;
- return (d.getMonth()+1)+'월 '+week+'주차';
+ return (d.getMonth()+1)+uiText("UI_LIBRARY_006")+week+uiText("UI_PREVIEW_005");
 }
 let issueSuggestionFor=null;
 function checkIssueNumberDuplicate(){
@@ -15,7 +15,7 @@ function checkIssueNumberDuplicate(){
  if(!value){hint.textContent='';return}
  const key=value.replace(/\s+/g,'');
  const dup=editionCatalog.find(e=>e.id!==db.edition.id&&(e.issue_number||'').replace(/\s+/g,'')===key);
- hint.textContent=dup?('이미 '+(dup.status==='confirmed'?'확정된':'다른')+' 회차에 사용 중인 회차 번호입니다. 다른 번호로 바꿔 주세요.'):'';
+ hint.textContent=dup?(uiText("UI_PREVIEW_006")+(dup.status==='confirmed'?uiText("UI_PREVIEW_007"):uiText("UI_PREVIEW_008"))+uiText("UI_PREVIEW_009")):'';
 }
 $('issueNumber').addEventListener('input',checkIssueNumberDuplicate);
 function editionDisplayTitle(ed){

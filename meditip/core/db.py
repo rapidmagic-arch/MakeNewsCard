@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from meditip.core.messages import MessageError
+
 
 def utcnow():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -17,7 +19,7 @@ def canonical_url(url):
         return ""
     p = urlsplit(url.strip())
     if p.scheme not in ("http", "https"):
-        raise ValueError("Only HTTP(S) URLs permitted")
+        raise MessageError('URL_SCHEME_INVALID')
     q = [
         (k, v)
         for k, v in parse_qsl(p.query, keep_blank_values=True)
@@ -251,7 +253,7 @@ def ensure_edition(con, id, start, end, title=None, target=4):
 def get_edition(con, edition_id):
     e = con.execute("SELECT * FROM editions WHERE id=?", (edition_id,)).fetchone()
     if not e:
-        raise ValueError(f"Edition not found: {edition_id}")
+        raise MessageError('EDITION_NOT_FOUND', diagnostic=f"Edition not found: {edition_id}")
     return dict(e)
 
 

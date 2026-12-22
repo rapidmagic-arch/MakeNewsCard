@@ -1,14 +1,21 @@
 """자료 수집 공통: 수집원 정의, 날짜·페이지 이동, 목록 공통 파싱 도구."""
+
 import email.utils
-import json
 import re
-import time
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
-from urllib.parse import urljoin, urlparse, parse_qs, parse_qsl, urlencode, urlsplit, urlunsplit
-import requests
+from datetime import datetime
+from urllib.parse import (
+    parse_qsl,
+    urlencode,
+    urljoin,
+    urlparse,
+    urlsplit,
+    urlunsplit,
+)
+
 from bs4 import BeautifulSoup
-from meditip.core.db import save_item, log_run
+
+from meditip.core.messages import MessageError
 from meditip.core.metadata_quality import strip_rank_prefix
 
 UA='MeditipNewsletterMVP/0.1 (public metadata; manual newsletter review)'
@@ -96,11 +103,11 @@ def read_timeout_for(key,page):
 
 def get(session,url,allowed_domain,read_timeout=READ_TIMEOUT_SECONDS):
     p=urlparse(url)
-    if p.scheme!='https' or p.hostname!=allowed_domain:raise ValueError('Unapproved source domain')
+    if p.scheme!='https' or p.hostname!=allowed_domain:raise MessageError('SOURCE_DOMAIN_UNAPPROVED')
     res=session.get(url,timeout=(CONNECT_TIMEOUT_SECONDS,read_timeout),headers={'User-Agent':UA,'Accept-Encoding':'gzip, deflate'},allow_redirects=True)
     res.raise_for_status()
-    if urlparse(res.url).hostname!=allowed_domain: raise ValueError('Redirect crossed source domain')
-    if len(res.content)>MAX_RESPONSE_BYTES:raise ValueError('Response too large')
+    if urlparse(res.url).hostname!=allowed_domain: raise MessageError('SOURCE_REDIRECT_DOMAIN')
+    if len(res.content)>MAX_RESPONSE_BYTES:raise MessageError('RESPONSE_TOO_LARGE')
     return res
 
 

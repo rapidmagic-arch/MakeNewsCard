@@ -1,14 +1,16 @@
 """Double-click entry point for packaged Windows users; no installed Python required."""
 import argparse
-from datetime import date, timedelta
 import sys
 import threading
 import time
-from pathlib import Path
 import urllib.request
 import webbrowser
+from datetime import date, timedelta
+from pathlib import Path
+
 from meditip.core.app_config import load_project_env
-from meditip.core.db import connect,setup,ensure_edition
+from meditip.core.db import connect, ensure_edition, setup
+from meditip.core.messages import message
 from meditip.core.server import serve
 
 ROOT=Path(__file__).resolve().parent
@@ -47,7 +49,7 @@ def main():
             start=end-timedelta(days=6)
             eid='edition-'+start.isoformat()+'-'+end.isoformat()
             ensure_edition(con,eid,start.isoformat(),end.isoformat())
-    print('Local data:',db,flush=True)
+    print(message('CLI_LOCAL_DATA', path=db), flush=True)
     if not args.no_browser:
         threading.Thread(target=launch_browser,args=(args.port,),daemon=True).start()
     serve(db,ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html',ROOT/'meditip'/'ui'/'editor.html',eid,args.port,workspace=home)

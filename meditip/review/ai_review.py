@@ -2,12 +2,17 @@
 
 The raw source remains untouched. Responses are proposals, never publishing actions.
 """
+
 import hashlib
 import json
 import os
+
 import requests
+
 from meditip.core.db import edition_rows, get_edition
-from meditip.core.messages import AI_KEY_NOT_SET, AI_QUESTION_LENGTH, AI_QUESTION_ARTICLES
+from meditip.core.messages import (
+    MessageError,
+)
 
 API_URL='https://api.openai.com/v1/responses'
 SCHEMA={
@@ -27,10 +32,10 @@ def candidates(con,edition_id,ids=None):
     rows=edition_rows(con,edition_id)
     if ids is not None:
         if not isinstance(ids,list) or len(ids)>1000 or len(ids)!=len(set(ids)):
-            raise ValueError('Invalid review selection')
-        if any(not isinstance(x,str) for x in ids):raise ValueError('Invalid selected article ID')
+            raise MessageError('REVIEW_SELECTION_INVALID')
+        if any(not isinstance(x,str) for x in ids):raise MessageError('REVIEW_ARTICLE_ID_INVALID')
         known={x['id'] for x in rows}
-        if not set(ids)<=known:raise ValueError('Unknown selected article')
+        if not set(ids)<=known:raise MessageError('REVIEW_ARTICLE_UNKNOWN')
         rows=[x for x in rows if x['id'] in ids]
     return rows
 
@@ -56,12 +61,12 @@ def _response_text(obj):
             if content.get('type')=='output_text' and isinstance(content.get('text'),str):
                 return content['text']
     if isinstance(obj.get('output_text'),str):return obj['output_text']
-    raise ValueError('AI API returned no output text')
+    raise MessageError('AI_NO_OUTPUT')
 
 
 def _call_api(messages, schema=None, model=None):
     key=os.getenv('OPENAI_API_KEY')
-    if not key:raise ValueError(AI_KEY_NOT_SET)
+    if not key:raise MessageError('AI_KEY_NOT_SET')
     model=model or os.getenv('OPENAI_MODEL','gpt-4.1-mini')
     data={'model':model,'input':messages,'store':False,'max_output_tokens':4500}
     if schema is not None:
@@ -82,11 +87,11 @@ def analyze(payload,model=None):
                      '입력의 각 id에 대해 정확히 하나씩 JSON 결과를 반환하고 미확인 사항은 reason에 명시해.')
         output=json.loads(_call_api([{'role':'system','content':instruction},
                                      {'role':'user','content':json.dumps(batch,ensure_ascii=False)}],SCHEMA,model))
-        if not isinstance(output,dict) or not isinstance(output.get('items'),list):raise ValueError('Invalid AI response schema')
+        if not isinstance(output,dict) or not isinstance(output.get('items'),list):raise MessageError('AI_SCHEMA_INVALID')
         ids=[x['id'] for x in batch]
         results=output['items']
         if len(results)!=len(ids) or set(x.get('id') for x in results)!=set(ids):
-            raise ValueError('AI returned missing, duplicated or foreign item IDs')
+            raise MessageError('AI_FOREIGN_IDS')
         for result in results:
             if (not isinstance(result.get('section'),str) or result['section'] not in
                     SCHEMA['properties']['items']['items']['properties']['section']['enum']
@@ -96,7 +101,7 @@ def analyze(payload,model=None):
                     or not 0 <= result['score'] <= 100
                     or not isinstance(result.get('reason'),str)
                     or not isinstance(result.get('summary'),str)):
-                raise ValueError('Invalid AI classification data')
+                raise MessageError('AI_CLASSIFICATION_INVALID')
         all_results.extend(results)
     return {'items':all_results,'input_sha256':payload['input_sha256'],
             'analysis_method':'openai_api','model':model or os.getenv('OPENAI_MODEL','gpt-4.1-mini')}
@@ -104,9 +109,9 @@ def analyze(payload,model=None):
 
 def ask(con,edition_id,question,ids,model=None):
     if not isinstance(question,str) or not 1<=len(question.strip())<=500:
-        raise ValueError(AI_QUESTION_LENGTH)
+        raise MessageError('AI_QUESTION_LENGTH')
     if not isinstance(ids,list) or not 1<=len(ids)<=10:
-        raise ValueError(AI_QUESTION_ARTICLES)
+        raise MessageError('AI_QUESTION_ARTICLES')
     payload=review_payload(con,edition_id,ids)
     prompt=('아래 후보 원본 메타데이터만을 근거로 질문에 답하라. 원문을 확인했다고 주장하지 말고, '
             '편집 제안만 설명하라. 데이터 수정 명령은 실행하지 않는다.\n'

@@ -9,7 +9,10 @@ import yaml
 from meditip.core.db import connect, edition_rows
 from meditip.core.edition_state import require_draft
 from meditip.core.managed_files import safe_stem
-from meditip.core.messages import AI_KEY_MISSING, AI_NO_ARTICLES
+from meditip.core.messages import (
+    MessageError,
+    error_payload,
+)
 from meditip.review.ai_review import ask, review_payload
 from meditip.review.ai_review import configured as ai_configured
 from meditip.review.groups import delete_group, list_groups, save_group, with_groups
@@ -59,21 +62,19 @@ def route_post_api_article_recheck(self, ctx, p, obj):
     fetch_medicaltimes_detail = ctx.fetch_medicaltimes_detail
     item_id = obj.get("item_id")
     if not isinstance(item_id, str):
-        raise ValueError("Select an article")
+        raise MessageError('ARTICLE_SELECTION_REQUIRED')
     with lock, connect(db_path) as con:
         if ctx.jobs.busy_locked():
-            raise ValueError("수집 또는 분석 작업 종료 후 재확인하세요.")
+            raise MessageError('ARTICLE_RECHECK_BUSY')
         ed = require_draft(con, active["edition"])
         row = next((x for x in edition_rows(con, ed["id"]) if x["id"] == item_id), None)
         if row is None or row["source_key"] != "medicaltimes":
-            raise ValueError("현재 초안의 메디칼타임즈 기사만 지원합니다.")
+            raise MessageError('ARTICLE_RECHECK_UNSUPPORTED')
     # Network request outside the write lock; verify state again before writing.
     metadata = fetch_medicaltimes_detail(row["url"])
     with lock, connect(db_path) as con:
         if active["edition"] != ed["id"] or ctx.jobs.busy_locked():
-            raise ValueError(
-                "작업 회차 또는 수집 상태가 변경되었습니다. 다시 확인하세요."
-            )
+            raise MessageError('WORKSPACE_CHANGED')
         rules = yaml.safe_load(editorial_path.read_text(encoding="utf8"))
         result = repair_medicaltimes_metadata(
             con,
@@ -93,15 +94,15 @@ def route_post_api_ai_review(self, ctx, p, obj):
     lock = ctx.jobs.lock
     with lock:
         if ctx.jobs.busy_locked():
-            self._json({"error": "수집 또는 AI 분석이 이미 진행 중입니다."}, 409)
+            self._json(error_payload('COLLECTION_BUSY'), 409)
             return
         with connect(db_path) as con:
             require_draft(con, active["edition"])
             payload = review_payload(con, active["edition"], obj.get("ids"))
         if not payload["items"]:
-            raise ValueError(AI_NO_ARTICLES)
+            raise MessageError('AI_NO_ARTICLES')
         if not ai_configured():
-            raise ValueError(AI_KEY_MISSING)
+            raise MessageError('AI_KEY_MISSING')
         ctx.jobs.start_ai_locked(payload, active["edition"])
     self._json({"ok": True, "total": len(payload["items"])}, 202)
     return
@@ -178,15 +179,15 @@ def route_post_api_ai_import(self, ctx, p, obj):
             try:
                 raw = base64.b64decode(obj["content"], validate=True)
             except (ValueError, TypeError, binascii.Error):
-                raise ValueError("Invalid JSON file")
+                raise MessageError('JSON_INVALID')
             if not raw or len(raw) > 1_000_000:
-                raise ValueError("JSON size must be 1..1000000 bytes")
+                raise MessageError('JSON_SIZE_INVALID')
             payload = json.loads(raw.decode("utf-8-sig"))
         else:
             payload = obj
             raw = json.dumps(obj, ensure_ascii=False, indent=2).encode("utf8")
         if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
-            raise ValueError("items array required")
+            raise MessageError('AI_ITEMS_REQUIRED')
         saved = managed.import_file(
             eid, "ai", obj.get("filename") or "ai_result", raw, ".json"
         )
