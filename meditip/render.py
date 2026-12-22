@@ -312,7 +312,7 @@ def render(con,edition_id,template_path,final=False,preview=False,template_id=No
                     node.append(BeautifulSoup('<p style="color:#2980b9;font-weight:bold"><a style="color:inherit" target="_blank" rel="noopener" href="'+escape(approval_search_url('treatment',edition['period_start'],edition['period_end']),quote=True)+'">치료목적 사용승인</a></p>','html.parser'))
                 node.append(BeautifulSoup(table,'html.parser'))
     for slot, heading in (('company-heading','이번 호 Meditip 주요 소식'),
-                          ('industry-heading','한 주간 제약 산업 및 제도 업데이트 ('+edition['period_start']+' ~ '+edition['period_end']+')')):
+                          ('industry-heading','한 주간 제약 산업 및 제도 업데이트')):
         node=soup.select_one('[data-heading-slot="'+slot+'"]')
         if node:
             node.clear()
@@ -347,7 +347,7 @@ def render(con,edition_id,template_path,final=False,preview=False,template_id=No
             if 'Meditip 주요' in val:
                 t.replace_with('이번 호 Meditip 주요 소식')
             elif '산업' in val and '업데이트' in val:
-                t.replace_with('제약 산업 및 제도 업데이트 ('+edition['period_start']+' ~ '+edition['period_end']+')')
+                t.replace_with('제약 산업 및 제도 업데이트')
         elif 'Copyright2015' in val:
             t.replace_with('MEDiTIP 뉴스레터' if final else 'MEDiTIP · 편집용 템플릿 / 법인 정보 확인 필요')
     for a in soup.find_all('a',href=True):
