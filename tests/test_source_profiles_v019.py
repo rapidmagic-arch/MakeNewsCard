@@ -1,0 +1,46 @@
+"""Source URL/parse/pagination definitions stay explicit and consistent."""
+from pathlib import Path
+from urllib.parse import urlparse
+
+import yaml
+
+from meditip.collect import SOURCE_PROFILES, source_profile, source_specs
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = yaml.safe_load((ROOT / 'config' / 'sources.yaml').read_text(encoding='utf8'))
+
+
+def test_every_configured_source_has_label_parse_pagination():
+    specs = list(source_specs(CONFIG))
+    assert len(specs) == 13
+    for spec in specs:
+        assert spec['label']
+        assert spec['parse'] in {
+            'mfds_board_link_or_onclick', 'generic_article_link', 'medicaltimes_card'}
+        assert spec['pagination'] in {
+            'server_period_page', 'page_param', 'load_more_page', 'offset_num_start'}
+        # config and code profile table agree
+        assert SOURCE_PROFILES[spec['key']] == (
+            spec['label'], spec['parse'], spec['pagination'])
+
+
+def test_start_urls_are_list_addresses_not_homepages():
+    for spec in source_specs(CONFIG):
+        path = urlparse(spec['url']).path
+        assert path not in ('', '/'), spec['key']
+    by_key = {s['key']: s for s in source_specs(CONFIG)}
+    assert by_key['medisobizanews']['url'].endswith('articleList.html?view_type=sm')
+    assert by_key['kpanews']['pagination'] == 'load_more_page'
+    assert by_key['yakup']['pagination'] == 'offset_num_start'
+    assert by_key['medicaltimes']['parse'] == 'medicaltimes_card'
+    assert all(s['pagination'] == 'server_period_page'
+               for s in source_specs(CONFIG) if s['group'] == 'mfds')
+
+
+def test_custom_source_gets_group_default_profile():
+    industry = source_profile({'key': 'custom_x', 'label': '새 언론', 'group': 'industry'})
+    assert industry == {'label': '새 언론', 'parse': 'generic_article_link',
+                        'pagination': 'page_param'}
+    mfds = source_profile({'key': 'custom_y', 'label': '새 게시판', 'group': 'mfds'})
+    assert mfds['pagination'] == 'server_period_page'
+    assert mfds['parse'] == 'mfds_board_link_or_onclick'

@@ -345,7 +345,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         groups=list_groups(con)
                         branding=public_branding(con)
                     editorial=yaml.safe_load(editorial_path.read_text(encoding='utf8'))
-                    self._json({'sources':[{'key':v['key'],'group':v['group'],'url':v['url'],'label':v.get('label','')} for v in configured.values()],
+                    self._json({'sources':[{'key':v['key'],'group':v['group'],'url':v['url'],'label':v.get('label',''),'pagination':v.get('pagination',''),'parse':v.get('parse','')} for v in configured.values()],
                                 'interest_terms':editorial.get('interest_terms',[]),
                                 'industry_section_keywords':editorial.get('industry_section_keywords',{}),
                                 'review_groups':groups,'branding':branding,'managed_files':managed.info(),
@@ -363,7 +363,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                 if p == '/api/sources':
                     self._json({'sources': [{
                         'key': x['key'], 'group': x['group'], 'method': x['method'],
-                        'url': x['url'], 'label': x.get('label',''), 'rss_available': bool(x.get('rss_id') or x.get('rss_ids')),
+                        'url': x['url'], 'label': x.get('label',''), 'pagination': x.get('pagination',''), 'parse': x.get('parse',''), 'rss_available': bool(x.get('rss_id') or x.get('rss_ids')),
                         'rights_check_required': bool(x.get('rights_check_required'))
                     } for x in configured.values()]})
                     return
@@ -676,7 +676,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         sources_path.write_text(text2,encoding='utf8')
                         configured[key]['url']=url
                         self._json({'ok':True,'key':key,'url':url,
-                                    'sources':[{'key':v['key'],'group':v['group'],'url':v['url'],'label':v.get('label','')} for v in configured.values()]})
+                                    'sources':[{'key':v['key'],'group':v['group'],'url':v['url'],'label':v.get('label',''),'pagination':v.get('pagination',''),'parse':v.get('parse','')} for v in configured.values()]})
                         return
                     if p in ('/api/settings/sources/add','/api/settings/sources/delete'):
                         text=sources_path.read_text(encoding='utf8')
@@ -698,7 +698,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                             marker='  industry:\n' if group=='mfds' else '    html_sections:'
                             if marker not in text:raise ValueError('config/sources.yaml 구조를 확인해 주세요.')
                             text=text.replace(marker,line+marker,1)
-                            spec={'key':key,'label':name,'url':url,'group':group,
+                            spec={'key':key,'label':name,'url':url,'group':group,'pagination':'server_period_page' if group=='mfds' else 'page_param','parse':'mfds_board_link_or_onclick' if group=='mfds' else 'generic_article_link',
                                   'method':'mfds_board' if group=='mfds' else 'public_list',
                                   'html_section':'mfds.notices' if group=='mfds' else 'industry.unclassified'}
                             if group=='industry':spec['rights_check_required']=True
@@ -710,7 +710,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                             text2,count=pattern.subn('',text,count=1)
                             if count!=1:raise ValueError('config/sources.yaml에서 해당 수집원을 찾지 못했습니다.')
                             sources_path.write_text(text2,encoding='utf8');configured.pop(key)
-                        self._json({'ok':True,'sources':[{'key':v['key'],'group':v['group'],'url':v['url'],'label':v.get('label','')} for v in configured.values()]})
+                        self._json({'ok':True,'sources':[{'key':v['key'],'group':v['group'],'url':v['url'],'label':v.get('label',''),'pagination':v.get('pagination',''),'parse':v.get('parse','')} for v in configured.values()]})
                         return
                     if p == '/api/settings/directsend/save':
                         self._json({'ok':True,'directsend':_save_directsend_settings(workspace,obj)})

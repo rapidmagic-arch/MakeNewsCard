@@ -11,44 +11,48 @@ settings:
   allow_missing_source_as_zero: false
   preserve_raw_data: true
   selected_top_news_independent_from_mandatory_inclusion: true
+# 수집원 정의: url은 목록 시작 주소, pagination은 페이지 이동 방식
+# (server_period_page=서버 기간 조건+page, page_param=page 파라미터,
+#  load_more_page=더보기→page 증가, offset_num_start=num_start 오프셋,
+#  official_total_page=공식 총건수 기준 page), parse는 목록 파싱 방식이다.
 sources:
   mfds:
     method_primary: "official_board_list"
     method_secondary: "official_rss_discovery"
     scope_rule: "all_pharma_related"
     boards:
-      - {key: "guides_staff", url: "https://www.mfds.go.kr/brd/m_1059/list.do", rss_id: "data0010", html_section: "mfds.guides"}
-      - {key: "guides_citizen", url: "https://www.mfds.go.kr/brd/m_1060/list.do", rss_id: "data0011", html_section: "mfds.guides"}
-      - {key: "preannouncements", url: "https://www.mfds.go.kr/brd/m_209/list.do", rss_id: "data0009", html_section: "mfds.regulations", coverage_note: "rss may omit legislative notices"}
-      - {key: "enacted_notices", url: "https://www.mfds.go.kr/brd/m_207/list.do", rss_ids: ["data0005", "data0006", "data0007"], html_section: "mfds.regulations", coverage_note: "rss mapping is not one-to-one"}
-      - {key: "laws", url: "https://www.mfds.go.kr/brd/m_203/list.do", rss_id: "data0003", html_section: "mfds.regulations", coverage_note: "board list rows navigate via onclick; RSS fallback only"}
-      - {key: "press", url: "https://www.mfds.go.kr/brd/m_99/list.do", rss_id: "ntc0021", html_section: "mfds.press"}
-      - {key: "notice", url: "https://www.mfds.go.kr/brd/m_74/list.do", rss_id: "ntc0003", html_section: "mfds.notices"}
-      - {key: "announcement", url: "https://www.mfds.go.kr/brd/m_76/list.do", rss_id: "ntc0004", html_section: "mfds.notices"}
+      - {key: "guides_staff", label: "공무원지침서", url: "https://www.mfds.go.kr/brd/m_1059/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "data0010", html_section: "mfds.guides"}
+      - {key: "guides_citizen", label: "민원인안내서", url: "https://www.mfds.go.kr/brd/m_1060/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "data0011", html_section: "mfds.guides"}
+      - {key: "preannouncements", label: "입법·행정예고", url: "https://www.mfds.go.kr/brd/m_209/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "data0009", html_section: "mfds.regulations", coverage_note: "rss may omit legislative notices"}
+      - {key: "enacted_notices", label: "제·개정고시", url: "https://www.mfds.go.kr/brd/m_207/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_ids: ["data0005", "data0006", "data0007"], html_section: "mfds.regulations", coverage_note: "rss mapping is not one-to-one"}
+      - {key: "laws", label: "법령", url: "https://www.mfds.go.kr/brd/m_203/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "data0003", html_section: "mfds.regulations", coverage_note: "board list rows navigate via onclick; board primary, RSS fallback"}
+      - {key: "press", label: "보도자료", url: "https://www.mfds.go.kr/brd/m_99/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "ntc0021", html_section: "mfds.press"}
+      - {key: "notice", label: "공지", url: "https://www.mfds.go.kr/brd/m_74/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "ntc0003", html_section: "mfds.notices"}
+      - {key: "announcement", label: "공고", url: "https://www.mfds.go.kr/brd/m_76/list.do", pagination: "server_period_page", parse: "mfds_board_link_or_onclick", rss_id: "ntc0004", html_section: "mfds.notices"}
   industry:
     method_primary: "public_article_lists_and_permitted_search"
     scope_rule: "business_relevant"
     link_and_metadata_first: true
     confirmed_public_rss: false  # not verified by current research, not a claim of absence
     media:
-      - {key: "dailypharm", url: "https://www.dailypharm.com/user/news", rights_check_required: true}
-      - {key: "medisobizanews", url: "https://www.medisobizanews.com/news/articleList.html?view_type=sm", rights_check_required: true}
-      - {key: "medicaltimes", url: "https://www.medicaltimes.com/Main/News/List.html", rights_check_required: true}
-      - {key: "kpanews", url: "https://www.kpanews.co.kr/news/articleList.html?view_type=sm", access_check_required: true, rights_check_required: true}
-      - {key: "yakup", url: "https://www.yakup.com/news/index.html", rights_check_required: true}
+      - {key: "dailypharm", label: "데일리팜", url: "https://www.dailypharm.com/user/news", pagination: "page_param", parse: "generic_article_link", rights_check_required: true}
+      - {key: "medisobizanews", label: "메디소비자뉴스", url: "https://www.medisobizanews.com/news/articleList.html?view_type=sm", pagination: "page_param", parse: "generic_article_link", rights_check_required: true}
+      - {key: "medicaltimes", label: "메디칼타임즈", url: "https://www.medicaltimes.com/Main/News/List.html", pagination: "page_param", parse: "medicaltimes_card", rights_check_required: true}
+      - {key: "kpanews", label: "약사공론", url: "https://www.kpanews.co.kr/news/articleList.html?view_type=sm", pagination: "load_more_page", parse: "generic_article_link", access_check_required: true, rights_check_required: true}
+      - {key: "yakup", label: "약업신문", url: "https://www.yakup.com/news/index.html", pagination: "offset_num_start", parse: "generic_article_link", rights_check_required: true}
     html_sections: ["industry.policy", "industry.market", "industry.global", "industry.rnd"]
   approvals:
     methods: ["official_site_excel", "official_openapi_if_coverage_confirmed"]
     sources:
-      - {key: "clinical", url: "https://nedrug.mfds.go.kr/searchClinic", require_event_history_check: true}
-      - {key: "treatment_use", url: "https://nedrug.mfds.go.kr/pbp/CCBBQ01", official_excel: true}
-      - {key: "drug_product_approval", url: "https://nedrug.mfds.go.kr/pbp/CCBAE01", official_excel: true}
+      - {key: "clinical", label: "임상시험", url: "https://nedrug.mfds.go.kr/searchClinic", pagination: "official_total_page", parse: "approval_table", require_event_history_check: true}
+      - {key: "treatment_use", label: "치료목적 사용승인", url: "https://nedrug.mfds.go.kr/pbp/CCBBQ01", pagination: "official_total_page", parse: "approval_table", official_excel: true}
+      - {key: "drug_product_approval", label: "품목허가", url: "https://nedrug.mfds.go.kr/pbp/CCBAE01", pagination: "official_total_page", parse: "approval_table", official_excel: true}
     data_catalog: "https://data.mfds.go.kr/"
   company:
     method_primary: "company_public_pages_and_owner_supplied_materials"
     sources:
-      - {key: "meditip", url: "https://www.meditip.co.kr/"}
-      - {key: "dreamcis", url: "https://dreamcis.com/bbs/board.php?bo_table=press"}
+      - {key: "meditip", label: "메디팁", url: "https://www.meditip.co.kr/"}
+      - {key: "dreamcis", label: "드림씨아이에스", url: "https://dreamcis.com/bbs/board.php?bo_table=press"}
     require_material_approval: true
 processing:
   stage_order: ["collect", "coverage_check", "normalize", "rule_classify", "ai_review", "user_edit", "html_render"]

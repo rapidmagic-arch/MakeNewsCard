@@ -20,6 +20,52 @@ MAX_SCAN_PAGES=50
 ARTICLE_RE=re.compile(r'(?:/brd/m_\d+/view\.do\?[^#]*seq=\d+|articleView\.html\?idxno=\d+|NewsView\.html\?ID=\d+|mode=view[^#]*nid=\d+|/user/news/\d+)',re.I)
 
 
+# 수집원별 파싱·페이지 이동·기간 수집 정의. config/sources.yaml의
+# label/pagination/parse와 같은 값을 코드에도 명시해, 설정이 비어 있어도
+# 수집 방식이 드러나게 한다. 기간 지정 시:
+# - server_period_page: 서버에 srchFr/srchTo 기간 조건 + page 전송, 날짜 재확인
+# - page_param/load_more_page/offset_num_start: 목록 링크를 따라 페이지를
+#   넘기며 날짜로 거르고, 페이지 전체가 기간 시작일보다 오래되면 중단
+# - official_total_page: 승인·허가 전용(approval_live), 공식 총건수만큼 수집
+SOURCE_PROFILES={
+ 'guides_staff':('공무원지침서','mfds_board_link_or_onclick','server_period_page'),
+ 'guides_citizen':('민원인안내서','mfds_board_link_or_onclick','server_period_page'),
+ 'preannouncements':('입법·행정예고','mfds_board_link_or_onclick','server_period_page'),
+ 'enacted_notices':('제·개정고시','mfds_board_link_or_onclick','server_period_page'),
+ 'laws':('법령','mfds_board_link_or_onclick','server_period_page'),
+ 'press':('보도자료','mfds_board_link_or_onclick','server_period_page'),
+ 'notice':('공지','mfds_board_link_or_onclick','server_period_page'),
+ 'announcement':('공고','mfds_board_link_or_onclick','server_period_page'),
+ 'dailypharm':('데일리팜','generic_article_link','page_param'),
+ 'medisobizanews':('메디소비자뉴스','generic_article_link','page_param'),
+ 'medicaltimes':('메디칼타임즈','medicaltimes_card','page_param'),
+ 'kpanews':('약사공론','generic_article_link','load_more_page'),
+ 'yakup':('약업신문','generic_article_link','offset_num_start'),
+}
+PAGINATION_LABELS={
+ 'server_period_page':'서버 기간 조건 + page',
+ 'page_param':'page 파라미터',
+ 'load_more_page':'더보기 → page 증가',
+ 'offset_num_start':'num_start 오프셋',
+ 'official_total_page':'공식 총건수 기준 page',
+}
+PARSE_LABELS={
+ 'mfds_board_link_or_onclick':'게시판 목록 링크·onclick 행',
+ 'generic_article_link':'범용 기사 링크 목록',
+ 'medicaltimes_card':'메디칼타임즈 전용 카드',
+ 'approval_table':'공식 조회 표',
+}
+
+def source_profile(spec):
+    """Label/parse/pagination for one source; custom sources get group defaults."""
+    label,parse,pagination=SOURCE_PROFILES.get(spec.get('key'),(spec.get('label') or spec.get('key',''),
+        'mfds_board_link_or_onclick' if spec.get('group')=='mfds' else 'generic_article_link',
+        'server_period_page' if spec.get('group')=='mfds' else 'page_param'))
+    return {'label':spec.get('label') or label,
+            'parse':spec.get('parse') or parse,
+            'pagination':spec.get('pagination') or pagination}
+
+
 def norm_date(text):
     if not text:return None
     m=DATE_RE.search(text)
@@ -344,9 +390,11 @@ def parse_public_list(content,base,source_key,source_group,section):
 
 def source_specs(config):
     for board in config['sources']['mfds']['boards']:
-        yield {**board,'group':'mfds','method':'mfds_board'}
+        spec={**board,'group':'mfds','method':'mfds_board'}
+        yield {**spec,**source_profile(spec)}
     for media in config['sources']['industry']['media']:
-        yield {**media,'group':'industry','method':'public_list','html_section':'industry.unclassified'}
+        spec={**media,'group':'industry','method':'public_list','html_section':'industry.unclassified'}
+        yield {**spec,**source_profile(spec)}
     # Approval APIs / Excel and BD files are explicitly separate connectors, not page scraping
 
 
@@ -422,7 +470,7 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
     domain=urlparse(spec['url']).hostname
     records=[];pages=0;issues=[];status='partial'
     seen=set();duplicate_rows=0;undated=0;truncated=False
-    audit={'mode':mode,'period':{'start':start,'end':end},'max_records':max_records}
+    audit={'mode':mode,'period':{'start':start,'end':end},'max_records':max_records,'profile':source_profile(spec)}
     cap_issue=f'최신 {max_records}건까지만 가져왔습니다. 기간 안 자료가 더 있어 기간 전체를 다 읽지 못했습니다.'
     try:
         if mode=='rss':
