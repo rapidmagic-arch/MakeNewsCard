@@ -71,6 +71,7 @@ with tempfile.TemporaryDirectory() as tmp:
         expect(page.locator('.source-title')).to_have_text('메디팁 시장 테스트 기사')
         expect(page.locator('.queue-row')).to_have_count(0)
         page.locator('#qualityFilter').select_option('all')
+        page.locator('[data-queue=recommended]').click()  # 제목이 정리되면 추천 후보 탭으로 이동
         page.locator('.queue-row.active [data-card-check="company"]').check()
         page.locator('.queue-row.active [data-card-save]').click()
         expect(page.locator('#companyList')).to_contain_text('메디팁 시장 테스트 기사')
