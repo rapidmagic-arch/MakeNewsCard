@@ -91,3 +91,33 @@ def test_absent_rss_mapping_is_explicit(tmp_path):
         report=collect_source(c,spec,'2026-11-16','2026-11-22',delay=0,session=FakeSession())
         assert report['rss_crosscheck']['status']=='not_configured'
         assert report['records']==2
+
+
+class LawsSession:
+    """Law board list HTML carries no article links; RSS data0003 does."""
+    def __init__(self):
+        self.calls = []
+
+    def get(self, url, **_):
+        self.calls.append(url)
+        if 'rss/brd.do' in url:
+            assert 'brdId=data0003' in url
+            return FakeResponse(url, '''<rss version="2.0"><channel>
+            <item><title>「의약품 부작용 피해구제에 관한 규정 시행규칙」 일부개정령 공포 알림</title><link>https://www.mfds.go.kr/brd/m_203/view.do?seq=3426</link><pubDate>Mon, 21 Dec 2026 04:31:19 GMT</pubDate></item>
+            <item><title>기간 밖 법령 알림</title><link>https://www.mfds.go.kr/brd/m_203/view.do?seq=3400</link><pubDate>Thu, 04 Jun 2026 00:56:45 GMT</pubDate></item>
+            </channel></rss>''')
+        return FakeResponse(url, '<html><body><p>법령정보 안내</p></body></html>')
+
+
+def test_laws_board_without_article_links_falls_back_to_rss(tmp_path):
+    spec = {'key':'laws','group':'mfds','url':'https://www.mfds.go.kr/brd/m_203/list.do',
+            'html_section':'mfds.regulations','rss_id':'data0003'}
+    with connect(tmp_path/'laws.db') as c:
+        setup(c)
+        report=collect_source(c,spec,'2026-12-14','2026-12-22','board',delay=0,session=LawsSession())
+        assert report['records']==1
+        assert not any('기사 목록을 읽지 못했습니다' in x for x in report['issues'])
+        assert any('공식 RSS로 수집' in x for x in report['issues'])
+        row=c.execute('SELECT url, published_at FROM items').fetchone()
+        assert row['url']=='https://www.mfds.go.kr/brd/m_203/view.do?seq=3426'
+        assert row['published_at']=='2026-12-21'

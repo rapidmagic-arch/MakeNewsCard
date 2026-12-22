@@ -40,7 +40,7 @@
  <label class="checkline"><input id="mediaRights" type="checkbox" checked> 언론사 공개 페이지 이용 조건을 확인한 뒤 수집해 주세요 (언론사 수집 시 필요)</label>
  <details class="collect-advanced" open><summary>수집 설정</summary><div class="collector-grid" style="margin-top:12px">
   <div><label for="colMethod">수집 방식</label><select id="colMethod"><option value="board">공개 목록</option><option value="rss">식약처 RSS (지원 사이트만)</option></select></div>
-  <div><label for="colLimit">수집원당 최대 건수</label><input id="colLimit" type="number" min="1" max="500" step="1" value="60"><small class="hint">기간 시작일까지 페이지를 넘겨 최신순으로 이 건수까지만 가져옵니다. 승인·허가 3종은 공식 총건수 기준이라 이 제한을 적용하지 않습니다.</small></div>
+  <div><label for="colLimit">수집원당 최대 건수</label><div class="collect-limit-field"><input id="colLimit" type="number" min="1" max="500" step="1" value="60" aria-describedby="colLimitHelpTip"><span class="help-wrap"><button type="button" class="help-btn" id="colLimitHelpBtn" aria-label="수집원당 최대 건수 도움말" aria-expanded="false" aria-describedby="colLimitHelpTip">?</button><span class="help-tip" id="colLimitHelpTip" role="tooltip">기간 시작일까지 페이지를 넘겨 최신순으로 이 건수까지만 가져옵니다. 승인·허가 3종은 공식 총건수 기준이라 이 제한을 적용하지 않습니다.</span></span></div></div>
  </div></details>
  <div class="actions collection-actions"><button class="primary" type="button" id="startCollection">선택한 사이트 수집 시작</button><label class="checkline"><input id="rememberSources" type="checkbox" checked> 수집 사이트 선택 기억</label></div>
  

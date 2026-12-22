@@ -21,7 +21,7 @@ sources:
       - {key: "guides_citizen", url: "https://www.mfds.go.kr/brd/m_1060/list.do", rss_id: "data0011", html_section: "mfds.guides"}
       - {key: "preannouncements", url: "https://www.mfds.go.kr/brd/m_209/list.do", rss_id: "data0009", html_section: "mfds.regulations", coverage_note: "rss may omit legislative notices"}
       - {key: "enacted_notices", url: "https://www.mfds.go.kr/brd/m_207/list.do", rss_ids: ["data0005", "data0006", "data0007"], html_section: "mfds.regulations", coverage_note: "rss mapping is not one-to-one"}
-      - {key: "laws", url: "https://www.mfds.go.kr/brd/m_203/list.do", rss_ids: ["data0003", "data0008"], html_section: "mfds.regulations"}
+      - {key: "laws", url: "https://www.mfds.go.kr/brd/m_203/list.do", rss_id: "data0003", html_section: "mfds.regulations", coverage_note: "board list has no article links; collect via official RSS"}
       - {key: "press", url: "https://www.mfds.go.kr/brd/m_99/list.do", rss_id: "ntc0021", html_section: "mfds.press"}
       - {key: "notice", url: "https://www.mfds.go.kr/brd/m_74/list.do", rss_id: "ntc0003", html_section: "mfds.notices"}
       - {key: "announcement", url: "https://www.mfds.go.kr/brd/m_76/list.do", rss_id: "ntc0004", html_section: "mfds.notices"}

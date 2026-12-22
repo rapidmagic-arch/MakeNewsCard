@@ -363,7 +363,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                 if p == '/api/sources':
                     self._json({'sources': [{
                         'key': x['key'], 'group': x['group'], 'method': x['method'],
-                        'url': x['url'], 'label': x.get('label',''), 'rss_available': bool(x.get('rss_id')),
+                        'url': x['url'], 'label': x.get('label',''), 'rss_available': bool(x.get('rss_id') or x.get('rss_ids')),
                         'rights_check_required': bool(x.get('rights_check_required'))
                     } for x in configured.values()]})
                     return
@@ -466,7 +466,7 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
                         raise ValueError('Unknown or duplicate source')
                     if mode not in ('rss', 'board'):
                         raise ValueError('Unknown collection method')
-                    if mode == 'rss' and any(not configured[k].get('rss_id') or configured[k]['group'] != 'mfds' for k in keys):
+                    if mode == 'rss' and any(not (configured[k].get('rss_id') or configured[k].get('rss_ids')) or configured[k]['group'] != 'mfds' for k in keys):
                         raise ValueError('RSS is not configured for all selected sources')
                     max_records = obj.get('max_records', 60)
                     if isinstance(max_records, bool) or not isinstance(max_records, int) or not 1 <= max_records <= 500:

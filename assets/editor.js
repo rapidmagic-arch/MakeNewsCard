@@ -666,15 +666,14 @@ document.addEventListener('click',e=>{
  if(link&&db?.edition?.status!=='confirmed')e.preventDefault();
 });
 
-/* ui-friendly-flow: 수집 결과 도움말 말풍선 토글 (hover·포커스는 CSS) */
-(function(){
- const btn=$('collectionHelpBtn');if(!btn)return;
- const wrap=btn.closest('.help-wrap');
+/* ui-friendly-flow: 도움말 말풍선 토글 (hover·포커스는 CSS, 모든 ? 버튼 공통) */
+document.querySelectorAll('.help-btn').forEach(btn=>{
+ const wrap=btn.closest('.help-wrap');if(!wrap)return;
  function setOpen(open){wrap.classList.toggle('open',open);btn.setAttribute('aria-expanded',String(open));}
- btn.addEventListener('click',e=>{e.stopPropagation();setOpen(!wrap.classList.contains('open'));});
+ btn.addEventListener('click',()=>setOpen(!wrap.classList.contains('open')));
  document.addEventListener('click',e=>{if(!wrap.contains(e.target))setOpen(false);});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&wrap.classList.contains('open')){setOpen(false);btn.focus();}});
-})();
+});
 
 /* ui-friendly-flow: 검토 진행 영역 고정 토글 (기본 켜짐, 브라우저 저장) */
 (function(){

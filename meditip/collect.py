@@ -302,6 +302,31 @@ def mfds_list_url(base, page, start, end):
     return urlunsplit((p.scheme, p.netloc, p.path, urlencode(q), ''))
 
 
+def mfds_rss_ids(spec):
+    """RSS board ids for a source: single rss_id and/or rss_ids list, de-duplicated."""
+    ids=[]
+    for value in [spec.get('rss_id')]+list(spec.get('rss_ids') or []):
+        if value and value not in ids:ids.append(value)
+    return ids
+
+
+def mfds_rss_records(session,spec,domain):
+    """Fetch every configured official RSS feed for an MFDS source.
+
+    Some boards (e.g. laws, m_203) do not expose article links in the list
+    HTML the way other boards do, so RSS is the readable official list.
+    Returns (records, feeds_read); records carry canonical board links.
+    """
+    records=[];feeds=0
+    for rss_id in mfds_rss_ids(spec):
+        url=f'https://www.mfds.go.kr/www/rss/brd.do?brdId={rss_id}'
+        r=get(session,url,domain);feeds+=1
+        for item in parse_feed(r.content,url,spec['key'],spec['html_section']):
+            item['url']=mfds_canonical_link(item['url'])
+            records.append(item)
+    return records,feeds
+
+
 def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_SOURCE,delay=1.1,session=None,edition_id=None):
     """Collect metadata; never label a limited or unverified scan as complete.
 
@@ -320,14 +345,12 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
     cap_issue=f'최신 {max_records}건까지만 가져왔습니다. 기간 안 자료가 더 있어 기간 전체를 다 읽지 못했습니다.'
     try:
         if mode=='rss':
-            if grp!='mfds' or not spec.get('rss_id'):
+            if grp!='mfds' or not mfds_rss_ids(spec):
                 raise ValueError('RSS mapping not configured for this source')
-            url=f'https://www.mfds.go.kr/www/rss/brd.do?brdId={spec["rss_id"]}'
-            r=get(session,url,domain);pages+=1
-            for item in parse_feed(r.content,url,key,spec['html_section']):
+            feed_records,feeds=mfds_rss_records(session,spec,domain);pages+=feeds
+            for item in feed_records:
                 if item['published_at'] is not None and not (start<=item['published_at']<=end):
                     continue
-                if grp=='mfds':item['url']=mfds_canonical_link(item['url'])
                 identity=mfds_post_key(item['url']) or ('url',item['url'])
                 if identity in seen:
                     duplicate_rows+=1;continue
@@ -347,6 +370,27 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
                 r=get(session,url,domain);pages+=1
                 rows=parse_public_list(r.content,r.url,key,grp,spec.get('html_section','industry.unclassified'))
                 if not rows:
+                    if page==1 and grp=='mfds' and mfds_rss_ids(spec):
+                        # 법령(m_203)처럼 목록 HTML에 기사 링크가 없는 게시판은
+                        # 공식 RSS가 읽을 수 있는 목록이다.
+                        try:
+                            feed_records,feeds=mfds_rss_records(session,spec,domain);pages+=feeds
+                        except Exception:
+                            feed_records=[]
+                        for item in feed_records:
+                            published=item['published_at']
+                            if published is not None and not (start<=published<=end):continue
+                            identity=mfds_post_key(item['url']) or ('url',item['url'])
+                            if identity in seen:
+                                duplicate_rows+=1;continue
+                            if len(records)>=max_records:
+                                truncated=True;continue
+                            seen.add(identity);records.append(item)
+                            if published is None:undated+=1
+                        if records or feed_records:
+                            issues.append('게시판 목록을 읽지 못해 공식 RSS로 수집했습니다.')
+                            if truncated:issues.append(cap_issue)
+                            break
                     if page==1:
                         issues.append(f'확인 필요: {page}페이지에서 기사 목록을 읽지 못했습니다. 사이트 구조 확인이 필요합니다.')
                     break
@@ -388,11 +432,9 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
                 time.sleep(delay)
             issues.append('Page coverage unverified; cannot mark complete automatically')
             # Compare only overlapping observed RSS/board IDs. RSS may be truncated.
-            if grp=='mfds' and spec.get('rss_id'):
-                rss_url=f'https://www.mfds.go.kr/www/rss/brd.do?brdId={spec["rss_id"]}'
+            if grp=='mfds' and mfds_rss_ids(spec):
                 try:
-                    feed=get(session,rss_url,domain)
-                    rss_records=parse_feed(feed.content,rss_url,key,spec['html_section'])
+                    rss_records,_feeds=mfds_rss_records(session,spec,domain)
                     rss_ids={x for row in rss_records
                              if row['published_at'] is not None and start<=row['published_at']<=end
                              if (x:=mfds_post_key(row['url'])) is not None}
