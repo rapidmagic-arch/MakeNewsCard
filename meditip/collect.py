@@ -207,9 +207,29 @@ def list_next_url(content,current_url,seen_urls):
             if url is None:continue
         if url in seen_urls or url==current_url:continue
         candidates.append((target if target is not None else 10**9,url))
-    if not candidates:return None
-    candidates.sort()
-    return candidates[0][1]
+    if candidates:
+        candidates.sort()
+        return candidates[0][1]
+    # "더보기" (load-more) lists such as kpanews have no numeric pagination;
+    # the button appends the next page of the same list, which the server
+    # also serves directly with an incremented page parameter (the same
+    # articleList platform medisobizanews paginates with ?page=N).
+    for el in soup.find_all(['a','button']):
+        label=' '.join(el.get_text(' ',strip=True).split())
+        if label not in ('더보기','더 보기'):continue
+        href=el.get('href') or ''
+        if href and not href.startswith(('javascript:','#')):
+            url=urljoin(current_url,href)
+            if url not in seen_urls and url!=current_url:return url
+        url=_list_form_url(soup,current_url,current+1)
+        if url is None:
+            name,current_no=_page_param(urlsplit(current_url).query)
+            query=dict(parse_qsl(urlsplit(current_url).query,keep_blank_values=True))
+            query[name or 'page']=str((current_no or current)+1)
+            base=urlsplit(current_url)
+            url=urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
+        return url if url not in seen_urls and url!=current_url else None
+    return None
 
 
 def medicaltimes_next_url(content,current_url,seen_urls):

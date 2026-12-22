@@ -89,3 +89,26 @@ def test_list_next_url_generic_host_and_path():
                    for n in range(1, 6))
     base = 'https://www.yakup.com/news/index.html'
     assert list_next_url(html, base, {base}).endswith('page=2')
+
+
+def test_list_next_url_load_more_button():
+    # kpanews: "더보기" button, no numeric pagination links.
+    html = ('<ul><li><a href="/news/articleView.html?idxno=1">기사 제목입니다</a></li></ul>'
+            '<button type="button" onclick="moreList()">더보기</button>')
+    base = 'https://www.kpanews.co.kr/news/articleList.html?view_type=sm'
+    nxt = list_next_url(html, base, {base})
+    assert nxt == base + '&page=2'
+    nxt2 = list_next_url(html, nxt, {base, nxt})
+    assert nxt2.endswith('page=3')
+
+
+def test_list_next_url_offset_param():
+    # yakup: num_start offset pagination with numeric labels.
+    html = ''.join(
+        f'<a href="/news/index.html?num_start={start}&cat=all">{n}</a>'
+        for n, start in ((1, 1), (2, 16), (3, 31)))
+    base = 'https://www.yakup.com/news/index.html'
+    nxt = list_next_url(html, base, {base})
+    assert 'num_start=16' in nxt
+    nxt2 = list_next_url(html, nxt, {base, nxt})
+    assert 'num_start=31' in nxt2

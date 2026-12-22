@@ -32,7 +32,7 @@ sources:
     confirmed_public_rss: false  # not verified by current research, not a claim of absence
     media:
       - {key: "dailypharm", url: "https://www.dailypharm.com/user/news", rights_check_required: true}
-      - {key: "medisobizanews", url: "https://www.medisobizanews.com/", rights_check_required: true}
+      - {key: "medisobizanews", url: "https://www.medisobizanews.com/news/articleList.html?view_type=sm", rights_check_required: true}
       - {key: "medicaltimes", url: "https://www.medicaltimes.com/Main/News/List.html", rights_check_required: true}
       - {key: "kpanews", url: "https://www.kpanews.co.kr/news/articleList.html?view_type=sm", access_check_required: true, rights_check_required: true}
       - {key: "yakup", url: "https://www.yakup.com/news/index.html", rights_check_required: true}
