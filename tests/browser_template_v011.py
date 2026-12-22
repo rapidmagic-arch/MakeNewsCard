@@ -167,7 +167,7 @@ with tempfile.TemporaryDirectory() as tmp:
         expect(page.locator('#copyManagedPath')).to_be_enabled()
         page.locator('#brandContact').fill('Next default')
         page.locator('#saveDefaultContact').click()
-        expect(page.locator('#brandingStatus')).to_contain_text('기본 연락처 저장 완료')
+        expect(page.locator('#brandingStatus')).to_contain_text('발행 설정은 별도 저장')
         assert requests.get(base+'/api/settings',timeout=3).json()['branding']['contact_name']=='최서영'
         page.locator('#brandContact').fill('Temporary')
         page.locator('#restoreSampleContact').click()
@@ -178,13 +178,13 @@ with tempfile.TemporaryDirectory() as tmp:
         page.locator('#brandContact').fill('Browser Test Contact')
         page.locator('#brandEmail').fill('review@example.org')
         page.locator('#saveBranding').click()
-        expect(page.locator('#brandingStatus')).to_contain_text('저장 완료')
+        expect(page.locator('#brandingStatus')).to_contain_text('새 초안 출력에 적용')
         assert requests.get(base+'/api/settings',timeout=3).json()['branding']['contact_name']=='Browser Test Contact'
         page.locator('[data-view=preview]').click()
         page.locator('#issueNumber').fill('901')
         page.locator('#publicationDate').fill('2026-11-25')
         page.locator('#savePublication').click()
-        expect(page.locator('#confirmMessage')).to_contain_text('저장 완료')
+        expect(page.locator('#confirmMessage')).to_have_text('')
         expect(page.locator('#previewTopState')).to_contain_text('주요 뉴스 출력')
         expect(page.locator('#previewTopState')).to_contain_text('1건')
         expect(page.locator('#templateChoice option[value=classic]')).to_have_text('뉴스카드 양식 v01')
@@ -241,7 +241,7 @@ with tempfile.TemporaryDirectory() as tmp:
         page.locator('[data-settings-tab=branding]').click()
         page.locator('#brandContact').fill('Changed Contact')
         page.locator('#saveBranding').click()
-        expect(page.locator('#brandingStatus')).to_contain_text('저장 완료')
+        expect(page.locator('#brandingStatus')).to_contain_text('새 초안 출력에 적용')
         assert requests.get(base+'/api/settings',timeout=3).json()['branding']['contact_name']=='Changed Contact'
         assert requests.get(base+'/export/html',timeout=3).content==frozen
         mobile=browser.new_page(viewport={'width':390,'height':844})

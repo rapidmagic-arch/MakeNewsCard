@@ -532,7 +532,6 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 
 /* 검토 탭 정리: 수록 목록은 선정 결과라 앞 네 탭과 구분 */
 .app-main .queue-tab-included{margin-left:14px;background:#eef6f1}
-.app-main .queue-advanced-filters{margin:0 0 8px}
 
 .app-main .detail-meta{margin:6px 0 2px}
 .app-main .detail-checks{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0}

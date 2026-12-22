@@ -102,10 +102,10 @@ with sync_playwright() as pl:
     assert page.locator('.queue-row').count()==12
     page.locator('[data-industry-tab="all"]').click()
     assert page.locator('.queue-row').count()==12
-    # 추천 그룹 필터는 접힌 고급 필터 안에 남아 동작한다.
+    # 추천 그룹 필터는 상단 필터 행에 함께 있고 고급 필터 영역은 없다.
     page.wait_for_function("document.querySelectorAll('#reviewGroup option').length>1")
-    assert page.locator('#reviewGroup').is_hidden()
-    page.locator('.queue-advanced-filters summary').click()
+    assert page.locator('.queue-advanced-filters').count()==0
+    assert page.locator('#reviewGroup').is_visible()
     page.locator('#reviewGroup').select_option('policy')
     assert page.locator('#queueTotal').inner_text()=='현재 조건 0건'
     page.locator('#reviewGroup').select_option('all')
