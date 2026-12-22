@@ -57,7 +57,9 @@ def test_approval_table_collapses_spacing_variants():
     rows=[dict(_row('1','ATB200 and AT2221','https://nedrug.mfds.go.kr/pbp/CCBBQ01/getList',group='treatment',key='official_live_treatment'),source_id='1'),
           dict(_row('2','ATB200  and AT2221 ','https://nedrug.mfds.go.kr/pbp/CCBBQ01/getList',group='treatment',key='official_live_treatment'),source_id='2')]
     html=approval_table(rows,'treatment')
-    assert html.count('ATB200')==1
+    # 제목 링크 텍스트만 센다(URL 파라미터 prductName의 ATB200은 제외).
+    assert html.count('>ATB200 and AT2221</a>')==1
+    assert html.count('<tr')==1
 
 def test_empty_sections_leave_no_box_or_heading(tmp_path):
     db=tmp_path/'newsletter.db'
