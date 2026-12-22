@@ -55,7 +55,12 @@ with sync_playwright() as pw:
     page=browser.new_page(viewport={'width':1280,'height':900});errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(html,wait_until='load')
+    assert page.locator('[data-view=dashboard]').count()==0
+    assert page.locator('#view-dashboard').count()==0
+    assert page.locator('#pageHeading').inner_text()=='자료 수집'
+    assert '뉴스레터 보관함' in page.locator('[data-view=library]').inner_text()
     page.locator('[data-view=library]').click()
+    assert page.locator('#pageHeading').inner_text()=='뉴스레터 보관함'
     page.wait_for_function("document.querySelectorAll('.library-card').length===12")
     assert page.locator('.library-cover-slot').count()==12
     assert page.locator('.library-cover-slot img[src="assets/covers/month-11-week-02.svg"]').count()==12

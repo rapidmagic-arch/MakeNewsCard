@@ -21,7 +21,7 @@ const FAILURE_LOG_KEY='meditip.failure-log.v1';
 const failureTaskNames={'/api/collect':'수집 시작','/api/approval/collect':'승인·허가 수집','/api/approval/import':'승인·허가 CSV 등록','/api/ai/review':'GPT 분석','/api/ai/import':'GPT 분석 결과 등록','/api/confirm':'최종 확정','/api/edition/new':'회차 생성·전환','/api/settings/sources/save':'수집원 주소 저장','/api/review-groups/save':'추천 그룹 저장','/api/branding/save':'발행 환경 저장','/api/settings/directsend/save':'다이렉트센드 설정 저장'};
 function failureLogState(){try{return JSON.parse(localStorage.getItem(FAILURE_LOG_KEY)||'null')||{enabled:false,entries:[]}}catch(e){return{enabled:false,entries:[]}}}
 function saveFailureLogState(st){try{localStorage.setItem(FAILURE_LOG_KEY,JSON.stringify(st))}catch(e){}}
-function currentScreenName(){const nav=document.querySelector('.nav-item[aria-current="page"]');return {dashboard:'대시보드',collect:'자료 수집',edit:'기사 검토',preview:'미리보기·확정',settings:'환경설정'}[nav?.dataset.view]||'알 수 없음'}
+function currentScreenName(){const nav=document.querySelector('.nav-item[aria-current="page"]');return {library:'뉴스레터 보관함',collect:'자료 수집',edit:'기사 검토',preview:'미리보기·확정',settings:'환경설정'}[nav?.dataset.view]||'알 수 없음'}
 function recordFailure(path,message,httpStatus){
  const st=failureLogState();if(!st.enabled)return;
  const ed=db?.edition||{};
@@ -81,7 +81,7 @@ async function loadLibrary(){
  try{
   const params=new URLSearchParams({status,q,page:String(libraryPageNumber)});
   const res=await fetch('/api/library?'+params.toString());const data=await res.json();
-  if(!res.ok)throw Error(data.error||'도서관을 불러올 수 없어');
+  if(!res.ok)throw Error(data.error||'보관함을 불러올 수 없어');
   $('libraryMessage').textContent=data.total+'개 회차 · '+(status==='confirmed'?'확정본':status==='draft'?'초안':'전체');
   $('libraryPageInfo').textContent=data.page+' / '+data.pages+' 페이지';
   $('libraryPrev').disabled=data.page<=1;$('libraryNext').disabled=data.page>=data.pages;
@@ -98,7 +98,7 @@ async function loadLibrary(){
     '<p class="library-date">'+dateText+'</p><p><span class="library-badge">'+esc(badge)+'</span></p>'+
     '<div class="actions">'+open+'</div></div></article>';
   }).join('')||'<p class="muted library-empty">해당 조건의 뉴스레터가 없어.</p>';
- }catch(err){$('libraryMessage').textContent='도서관 조회 오류: '+err.message;$('libraryGrid').innerHTML=''}
+ }catch(err){$('libraryMessage').textContent='보관함 조회 오류: '+err.message;$('libraryGrid').innerHTML=''}
 }
 async function switchToEdition(id){
  if(!id||!db||id===db.edition.id)return true;
@@ -159,7 +159,7 @@ function setEditionFields(){
  checkIssueNumberDuplicate();
  for(const [kind,id] of [['clinical','approvalClinicalLink'],['treatment','approvalTreatmentLink'],['drug','approvalDrugLink']]){const url=db.approval_links?.[kind];if(url)$(id).href=url;}
  $('activeEdition').textContent=editionDisplayTitle(db.edition);
- updateDashboard();
+ updateEditionState();
  // Preserve dates entered by the operator except on first load or edition switch.
  if(!$('colStart').value)$('colStart').value=db.edition.period_start;
  if(!$('colEnd').value)$('colEnd').value=db.edition.period_end;
@@ -489,7 +489,7 @@ function render(){
  $('bulkExcludeSelected').setAttribute('aria-pressed',String(chosen.length>0&&chosen.every(x=>!x.include_detail)));
  $('top').innerHTML=top.map((x,i)=>'<div class="rankrow"><span>'+esc(displayTitle(x))+' <small>'+ (!outputKnown?'확정 당시 후보':outputIds.has(x.id)?'출력':'예비')+'</small></span><button data-move="-1" data-id="'+esc(x.id)+'" '+(i===0||locked?'disabled':'')+' aria-label="위로 이동">↑</button><button data-move="1" data-id="'+esc(x.id)+'" '+(i===top.length-1||locked?'disabled':'')+' aria-label="아래로 이동">↓</button><button data-remove-top="1" data-id="'+esc(x.id)+'" '+(locked?'disabled':'')+' aria-label="TOP 후보 해제">×</button></div>').join('')||'<p class="status">아직 TOP 후보로 선정된 기사가 없습니다. 기사 카드 하단에서 ‘TOP 후보’를 체크해 주요 기사를 골라 주세요.</p>';
  renderFinalCollection();
- renderDetail();updateDashboard();
+ renderDetail();updateEditionState();
 }
 function renderDetail(){
  const x=db?.items.find(x=>x.id===detailItemId),target=$('detailPanel');
@@ -573,7 +573,7 @@ $('importAi').addEventListener('click',async()=>{const file=$('aiJsonFile').file
   const r=await api('/api/ai/import',{filename:file.name,content:await fileBase64(file)});$('industryFeedback').textContent='사용자가 수록 버튼을 눌러야 적용돼';await load();clearDrop('aiJsonFile');}
  catch(e){$('industryFeedback').textContent='GPT JSON 오류: '+e.message}
 });
-const titles={dashboard:'대시보드',library:'뉴스레터 도서관',collect:'자료 수집',edit:'기사 검토·편집',preview:'미리보기·확정',settings:'환경설정'};
+const titles={library:'뉴스레터 보관함',collect:'자료 수집',edit:'기사 검토·편집',preview:'미리보기·확정',settings:'환경설정'};
 function openView(name){if(!titles[name])return;
  if(name!=='edit'&&detailDirty&&!confirm('저장하지 않은 기사 편집 내용이 있어. 이동할까?'))return;
  if(name!=='edit'){detailDirty=false;detailItemId=null;document.body.classList.remove('drawer-open');$('detailBackdrop').hidden=true;$('detailPanel').classList.remove('is-open');}
@@ -584,12 +584,10 @@ function openView(name){if(!titles[name])return;
  if(name==='edit'&&db)render();if(name==='preview')refreshPreview();if(name==='settings')loadSettings().catch(e=>{$('settingAi').textContent=e.message});}
 document.querySelectorAll('[data-view],[data-go]').forEach(x=>x.addEventListener('click',()=>openView(x.dataset.view||x.dataset.go)));
 
-function updateDashboard(){if(!db)return;const ed=db.edition;
+function updateEditionState(){if(!db)return;const ed=db.edition;
  const activeView=document.querySelector('.nav-item[aria-current="page"]')?.dataset.view;
  const locked=ed.status==='confirmed';const idLabel=ed.issue_number?'제'+ed.issue_number+'호':ed.title;
  $('headerEdition').textContent=idLabel+' · '+(locked?'확정 · 읽기 전용':'편집 가능 · 초안');$('headerEdition').classList.toggle('locked-edition',locked);$('headerEdition').hidden=!['collect','edit','preview'].includes(activeView);$('openDraftSetup').hidden=!(locked&&['edit','preview'].includes(activeView));
- const cover=$('dashboardCover');if(cover){const c=coverForEdition(ed);cover.src=c.src;cover.alt=c.alt;cover.hidden=!locked}
- const ds=$('dashboardSummary');if(ds)ds.textContent='현재 회차: '+idLabel+' · '+(locked?'확정본':'작업 중인 초안')+(ed.period_start&&ed.period_end?' · '+ed.period_start+' ~ '+ed.period_end:'');
  $('finalState').textContent=ed.status==='confirmed'?'확정본 · '+(ed.confirmed_at||''):'초안';
  syncSnapshotDownload(locked);
  $('templateChoice').value=ed.template_id||'classic';
