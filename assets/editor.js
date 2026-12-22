@@ -226,6 +226,7 @@ function showCollection(j){
  $('collectionState').textContent=collectionError?'수집 요청 확인 필요':({idle:'대기',running:'수집 중',finished:'수집 작업 종료',failed:'수집 작업 오류'}[j.state]||j.state)+' ('+(j.processed||0)+'/'+(j.total||0)+')'+summary;
  $('collectionProgress').max=Math.max(1,j.total||1);$('collectionProgress').value=j.processed||0;
  let html=collectionError?'<p class="error" role="alert">'+esc(collectionError)+'</p>':'';
+ let sourceFailure=Boolean(collectionError||j.error);
  if(j.error)html+='<p class="error" role="alert">'+esc(j.error)+'</p>';
  for(const x of j.results||[]){
   const records=Number(x.records||0),official=x.official_total!=null,failed=x.status==='failed';
@@ -238,9 +239,11 @@ function showCollection(j){
   if(x.save_counts)stats.push('신규 '+Number(x.save_counts.new||0)+'건','기존 동일 '+Number(x.save_counts.unchanged||0)+'건','변경 '+Number(x.save_counts.changed||0)+'건');
   if(x.cancelled_only)stats.push('취소/취하만 해당 '+Number(x.cancelled_only)+'건 제외');if(x.skipped)stats.push('날짜·제목 누락 '+Number(x.skipped)+'건 건너뜀');
   html+='<div class="collection-result-row'+(warning?' has-warning':'')+'"><div class="collection-result-heading"><strong>'+esc(sourceLabel[x.source]||x.source)+'</strong>'+(warning?'<span class="tag '+(failed?'warn':'tag-review')+'">'+(failed?'오류':records===0?'0건 · 확인 필요':'확인 필요')+'</span>':'')+'</div><div class="collection-result-stats">'+stats.map(v=>'<span>'+esc(v)+'</span>').join('')+'</div>';
+  if(failed||critical.some(y=>!/까지만 가져왔습니다/.test(String(y))))sourceFailure=true;
   if(critical.length)html+='<ul class="collection-result-issues">'+critical.map(y=>'<li>'+esc(String(y).replace(/No article links parsed on page (\d+); selector needs validation/i,'$1페이지: 기사 링크 미확인 · 마지막 페이지인지 구조 변경인지 확인 필요'))+'</li>').join('')+'</ul>';
   html+='</div>';
  }
+ if(sourceFailure&&html)html+='<p class="hint">수집이 안 되면 개발자에게 연락해 확인해 주세요. 새로 추가한 사이트는 범용 목록 수집만 적용되며, 사이트 전용 로직(전용 파서, 기간 파라미터, 분류 기준)은 자동으로 만들어지지 않습니다.</p>';
  $('collectionResults').hidden=!html;
  $('collectionResults').innerHTML=html;
  if(isRunning)collectionWasActive=true;
@@ -574,6 +577,7 @@ $('copyManagedPath').addEventListener('click',async()=>{const path=$('managedFil
 async function loadSettings(){const r=await fetch('/api/settings');if(!r.ok)throw Error('설정 조회 실패');const j=await r.json();
  $('settingSources').innerHTML=j.sources.map(s=>'<div class="source-url-row"><span>'+esc(s.group==='mfds'?'식약처':'언론')+' · '+esc(s.label||sourceLabel[s.key]||s.key)+'</span><input type="url" data-source-url="'+esc(s.key)+'" value="'+esc(s.url)+'" aria-label="'+esc(s.key)+' 주소"><button type="button" data-source-save="'+esc(s.key)+'">저장</button><button type="button" data-source-delete="'+esc(s.key)+'">삭제</button></div>').join('')
   +'<div class="source-url-row"><select id="newSourceGroup" aria-label="새 수집원 구분"><option value="industry">언론</option><option value="mfds">식약처</option></select><input type="text" id="newSourceName" placeholder="새 수집원 이름" maxlength="60"><input type="url" id="newSourceUrl" placeholder="https://..."><button type="button" id="addSource">수집원 추가</button></div>'
+   +'<p class="hint">새로 추가한 사이트는 범용 목록 수집만 적용됩니다. 사이트 전용 로직(전용 파서, 기간 파라미터, 분류 기준)은 자동으로 만들어지지 않으며, 자바스크립트로 목록이 그려지거나 날짜 형식이 특이한 사이트는 수집이 제한될 수 있습니다. 수집이 안 되면 개발자에게 연락해 확인해 주세요.</p>'
   +'<p class="status" id="sourceUrlStatus" role="status"></p>';
  reviewGroups=j.review_groups||[];renderReviewGroups();showBranding(j.branding||{});
  $('managedFilesPath').textContent=j.managed_files?.root||'관리 경로 미확인';$('openManagedFiles').disabled=!j.managed_files?.can_open;$('copyManagedPath').disabled=!j.managed_files?.root;
@@ -672,7 +676,7 @@ document.addEventListener('click',async e=>{
  if(del){if(!confirm('이 수집원을 삭제할까요? 수집 화면 목록에서도 사라집니다.'))return;del.disabled=true;
   try{await api('/api/settings/sources/delete',{key:del.dataset.sourceDelete});await loadSettings();await loadSources();const st=$('sourceUrlStatus');if(st)st.textContent='삭제 완료 · 수집 화면에 반영됐습니다.';}
   catch(err){const st=$('sourceUrlStatus');if(st)st.textContent=err.message;del.disabled=false;}return;}
- if(e.target.id==='addSource'){const b=$('addSource'),st=$('sourceUrlStatus');b.disabled=true;
+ if(e.target.id==='addSource'){if(!confirm('새로 추가한 사이트는 범용 목록 수집만 적용됩니다. 사이트 전용 로직(전용 파서, 기간 파라미터, 분류 기준)은 자동으로 만들어지지 않으며, 자바스크립트로 목록이 그려지거나 날짜 형식이 특이한 사이트는 수집이 제한될 수 있습니다. 수집이 안 되면 개발자에게 연락해 확인해 주세요.\n\n이대로 추가할까요?'))return;const b=$('addSource'),st=$('sourceUrlStatus');b.disabled=true;
   try{await api('/api/settings/sources/add',{group:$('newSourceGroup').value,name:$('newSourceName').value.trim(),url:$('newSourceUrl').value.trim()});await loadSettings();await loadSources();const st2=$('sourceUrlStatus');if(st2)st2.textContent='추가 완료 · 수집 화면 목록에 반영됐습니다.';}
   catch(err){if(st)st.textContent=err.message;}finally{b.disabled=false;}return;}
  const btn=e.target.closest('[data-source-save]');if(!btn)return;
