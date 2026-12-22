@@ -61,18 +61,29 @@ jobs:
         run: |
           python -m PyInstaller --noconfirm --clean --onefile --console --name MakeNewsCard --add-data "meditip/ui:meditip/ui" --add-data "meditip/preview/templates:meditip/preview/templates" --add-data "config:config" windows_launcher.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prepare portable Windows distribution
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force 'distribution' | Out-Null
+          Copy-Item -LiteralPath 'dist/MakeNewsCard.exe' -Destination 'distribution/MakeNewsCard.exe'
+          Copy-Item -LiteralPath '.env.example' -Destination 'distribution/.env.example'
+          Copy-Item -LiteralPath 'docs/user/USER_MANUAL.md' -Destination 'distribution/USER_MANUAL.md'
+          $expected = @('.env.example', 'MakeNewsCard.exe', 'USER_MANUAL.md')
+          $actual = @(Get-ChildItem -LiteralPath 'distribution' -Force | Select-Object -ExpandProperty Name | Sort-Object)
+          if (Compare-Object $expected $actual) { throw 'Unexpected portable distribution contents' }
       - name: Verify packaged application and external environment
         shell: pwsh
         run: |
           $homeDir = Join-Path $env:RUNNER_TEMP 'meditip-smoke'
           New-Item -ItemType Directory -Force $homeDir | Out-Null
+          Get-ChildItem -LiteralPath 'distribution' -Force | Copy-Item -Destination $homeDir
           Set-Content -Path (Join-Path $homeDir '.env') -Value "OPENAI_API_KEY=local-smoke-placeholder" -Encoding ascii
-          $exe = (Resolve-Path 'dist/MakeNewsCard.exe').Path
+          $exe = (Resolve-Path (Join-Path $homeDir 'MakeNewsCard.exe')).Path
           $oldPath = $env:Path
           $oldKey = $env:OPENAI_API_KEY
           Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-          $proc = Start-Process -FilePath $exe -ArgumentList "--data-dir `"$homeDir`" --port 18765 --no-browser" -WindowStyle Hidden -PassThru
+          $proc = Start-Process -FilePath $exe -ArgumentList "--port 18765 --no-browser" -WindowStyle Hidden -PassThru
           try {
             $base = 'http://127.0.0.1:18765'
             $ready = $false
@@ -120,7 +131,7 @@ jobs:
             if ($exports.Count -ne 1) { throw 'Managed HTML export missing' }
             & "$env:SystemRoot\System32\taskkill.exe" /PID $proc.Id /T /F 2>$null
             Start-Sleep -Seconds 2
-            $proc = Start-Process -FilePath $exe -ArgumentList "--data-dir `"$homeDir`" --port 18765 --no-browser" -WindowStyle Hidden -PassThru
+            $proc = Start-Process -FilePath $exe -ArgumentList "--port 18765 --no-browser" -WindowStyle Hidden -PassThru
             $ready = $false
             for ($i = 0; $i -lt 90; $i++) {
               try { $settings2 = Invoke-RestMethod "$base/api/settings" -TimeoutSec 2; $ready = $true; break } catch { Start-Sleep -Seconds 1 }
@@ -143,17 +154,11 @@ jobs:
             $env:Path = $oldPath
             if ($null -ne $oldKey) { $env:OPENAI_API_KEY = $oldKey }
           }
-      - name: Prepare distribution manual
-        shell: pwsh
-        run: Copy-Item -LiteralPath 'docs/user/USER_MANUAL.md' -Destination 'USER_MANUAL.md'
       - name: Upload Windows distribution
         uses: actions/upload-artifact@v4
         with:
           name: MakeNewsCard-Windows-x64
-          path: |
-            dist/MakeNewsCard.exe
-            .env.example
-            USER_MANUAL.md
+          path: distribution/
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30
