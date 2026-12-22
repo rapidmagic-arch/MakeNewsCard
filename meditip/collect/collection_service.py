@@ -27,7 +27,7 @@ from meditip.collect.source_profiles import (
 )
 from meditip.collect.strategies.article_list import resolve_article_parser
 from meditip.collect.strategies.pagination import resolve_pagination
-from meditip.core.db import log_run, save_item
+from meditip.core.db import log_run, save_item, sync_source_labels
 from meditip.core.messages import (
     MessageError,
     exception_payload,
@@ -345,6 +345,7 @@ def collect_source(
         status = "failed" if pages == 0 else "partial"
     # Preserve usable earlier pages even if a subsequent page or cross-check fails.
     stats = {"new": 0, "unchanged": 0, "changed": 0}
+    sync_source_labels(con, [{"key": key, "label": profile["label"]}])
     item_ids = [save_item(con, item, stats=stats) for item in records]
     con.commit()
     audit.update(

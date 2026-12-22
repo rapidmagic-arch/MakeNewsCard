@@ -140,19 +140,6 @@ def source_profile(spec):
     return profile
 
 
-DEFAULT_LIST_URLS = {
-    "medisobizanews": "https://www.medisobizanews.com/news/articleList.html?box_idxno=&view_type=sm",
-    "kpanews": "https://www.kpanews.co.kr/news/articleList.html?view_type=sm",
-}
-
-
-def _known_list_url(spec):
-    default = DEFAULT_LIST_URLS.get(spec.get("key"))
-    if default and urlsplit(spec.get("url") or "").path in ("", "/"):
-        return default
-    return spec.get("url")
-
-
 KNOWN_PUBLIC_LIST_SCOPE = {
     ("dailypharm", "www.dailypharm.com"): {
         "list_selector": ".content_list ul.act_list_sty2 li",
@@ -189,7 +176,6 @@ def source_specs(config):
             "method": "public_list",
             "html_section": "industry.unclassified",
         }
-        spec["url"] = _known_list_url(spec)
         for key, value in KNOWN_PUBLIC_LIST_SCOPE.get(
             (spec.get("key"), urlsplit(spec["url"]).hostname), {}
         ).items():

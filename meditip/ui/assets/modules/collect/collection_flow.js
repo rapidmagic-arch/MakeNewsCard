@@ -3,6 +3,7 @@ async function loadSources(){
  const {sources}=await r.json();
  let saved=null;try{saved=JSON.parse(localStorage.getItem('meditip.source-selection.v1')||'null')}catch(e){};const remember=saved?.remember!==false;$('rememberSources').checked=remember;const remembered=remember&&Array.isArray(saved?.keys)?new Set(saved.keys):null;
  sourceCatalog=new Map(sources.map(x=>[x.key,x]));
+ for(const x of sources){if(x.label)sourceLabel[x.key]=x.label;}
  $('sourceList').innerHTML=sources.map(x=>'<label><input type="checkbox" data-source="'+esc(x.key)+'" '+((remembered?remembered.has(x.key):x.key==='press')?'checked':'')+'> '+esc((x.group==='mfds'?uiText("UI_COLLECT_006"):uiText("UI_COLLECT_007"))+(x.label||sourceLabel[x.key]||x.key))+'</label>').join('')
   +[['clinical',uiText("UI_COLLECT_008")],['treatment',uiText("UI_COLLECT_009")],['drug',uiText("UI_COLLECT_010")]].map(([k,label])=>'<label><input type="checkbox" data-approval="'+k+'" '+((!remember||!Array.isArray(saved?.approvalKeys)||saved.approvalKeys.includes(k))?'checked':'')+("> "+uiText("UI_LABEL_EXTRA_001")+" · ")+label+'</label>').join('');
  updateSourceToggles();
@@ -84,7 +85,7 @@ function renderFinalCollection(){
   const when=r.finished_at?new Date(r.finished_at):null;
   if(when&&!isNaN(when))stats.push(uiText("UI_COLLECT_054")+when.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}));
   const issues=Array.isArray(d.issue_details)?d.issue_details.filter(y=>y.severity==='warning').map(y=>y.message):[...(d.error?[d.error]:[]),...(d.issues||[])].filter(y=>failed||/확인 필요|까지만 가져왔습니다|error|exception|timeout|denied|forbidden|http\s*\d{3}|failed|blocked/i.test(String(y)));
-  return '<div class="collection-result-row'+(failed?' has-warning':'')+'"><div class="collection-result-heading"><strong>'+esc(sourceLabel[r.source_key]||r.source_key)+'</strong>'
+  return '<div class="collection-result-row'+(failed?' has-warning':'')+'"><div class="collection-result-heading"><strong>'+esc(r.source_label||sourceLabel[r.source_key]||r.source_key)+'</strong>'
    +(failed?("<span class=\"tag warn\">"+uiText("UI_COLLECT_055")+"</span>"):records===0?("<span class=\"tag tag-review\">"+uiText("UI_COLLECT_056")+"</span>"):'')
    +'</div><div class="collection-result-stats">'+stats.map(v=>'<span>'+esc(v)+'</span>').join('')+'</div>'
    +(issues.length?'<ul class="collection-result-issues">'+issues.map(y=>'<li>'+esc(Array.isArray(d.issue_details)?y:collectionIssueText(y))+'</li>').join('')+'</ul>':'')+'</div>';

@@ -4,6 +4,7 @@ import re
 from html import escape
 from urllib.parse import parse_qs, urlsplit
 
+from meditip.collect.source_labels import source_display_name as source_name
 from meditip.collect.source_links import resolve_source_link
 from meditip.core.metadata_quality import strip_rank_prefix
 
@@ -186,26 +187,6 @@ def mfds_unique_sectioned(rows):
         )
         section = row.get("section_override") or expected or row["section"]
         yield row, section
-
-
-SOURCE_NAMES = {
-    "dailypharm": "데일리팜",
-    "medisobizanews": "메디소비자뉴스",
-    "medicaltimes": "메디칼타임즈",
-    "kpanews": "약사공론",
-    "yakup": "약업신문",
-    "company_manual": "메디팁 등록 자료",
-}
-
-
-def source_name(row):
-    if row.get("source_group") == "company":
-        import json
-
-        return json.loads(row.get("original_metadata") or "{}").get(
-            "publisher"
-        ) or SOURCE_NAMES.get(row["source_key"], row["source_key"])
-    return SOURCE_NAMES.get(row["source_key"], row["source_key"])
 
 
 def company_cards(items):

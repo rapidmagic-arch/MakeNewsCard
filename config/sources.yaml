@@ -42,12 +42,14 @@ sources:
       - {key: "kpanews", label: "약사공론", url: "https://www.kpanews.co.kr/news/articleList.html?view_type=sm", pagination: "load_more_page", parse: "generic_article_link", access_check_required: true, date_strategy: "dedicated_list_date", date_selector: ".altlist-info .altlist-info-item:last-child", list_selector: "li.altlist-webzine-item", link_selector: "h2.altlist-subject a", rights_check_required: true}
       - {key: "yakup", label: "약업신문", url: "https://www.yakup.com/news/index.html", pagination: "offset_num_start", parse: "generic_article_link", date_strategy: "dedicated_list_date", date_selector: ".name_con span.date", offset_step: 16, list_selector: '.news_list_con .list_con .list_div .info_con > ul > li > a[href*="nid="][href*="num_start="]', link_selector: "", rights_check_required: true}
     html_sections: ["industry.policy", "industry.market", "industry.global", "industry.rnd"]
+  # 승인·허가 3종의 공식 고정 조회 경로·검색폼은 collect/source_links.py에서 관리한다.
+  # 아래 목록은 유형과 수집 방식의 참조 정보이며 일반 수집 URL 설정과 다르다.
   approvals:
     methods: ["official_site_excel", "official_openapi_if_coverage_confirmed"]
     sources:
-      - {key: "clinical", label: "임상시험", url: "https://nedrug.mfds.go.kr/searchClinic", pagination: "official_total_page", parse: "approval_table", require_event_history_check: true}
-      - {key: "treatment_use", label: "치료목적 사용승인", url: "https://nedrug.mfds.go.kr/pbp/CCBBQ01", pagination: "official_total_page", parse: "approval_table", official_excel: true}
-      - {key: "drug_product_approval", label: "품목허가", url: "https://nedrug.mfds.go.kr/pbp/CCBAE01", pagination: "official_total_page", parse: "approval_table", official_excel: true}
+      - {key: "clinical", label: "임상시험", pagination: "official_total_page", parse: "approval_table", require_event_history_check: true}
+      - {key: "treatment_use", label: "치료목적 사용승인", pagination: "official_total_page", parse: "approval_table", official_excel: true}
+      - {key: "drug_product_approval", label: "품목허가", pagination: "official_total_page", parse: "approval_table", official_excel: true}
     data_catalog: "https://data.mfds.go.kr/"
   company:
     method_primary: "company_public_pages_and_owner_supplied_materials"

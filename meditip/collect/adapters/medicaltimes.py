@@ -12,12 +12,20 @@ from meditip.core.messages import MessageError
 from meditip.core.metadata_quality import strip_rank_prefix
 
 
+MEDICALTIMES_DOMAIN = "www.medicaltimes.com"
+MEDICALTIMES_DETAIL_PATH = "/Main/News/NewsView.html"
+
+
+def medicaltimes_detail_url(sid):
+    return f"https://{MEDICALTIMES_DOMAIN}{MEDICALTIMES_DETAIL_PATH}?ID={sid}"
+
+
 def medicaltimes_article_id(url):
     p = urlsplit(url)
     if (
         p.scheme != "https"
-        or p.hostname != "www.medicaltimes.com"
-        or p.path != "/Main/News/NewsView.html"
+        or p.hostname != MEDICALTIMES_DOMAIN
+        or p.path != MEDICALTIMES_DETAIL_PATH
     ):
         return None
     ids = parse_qs(p.query).get("ID", [])
@@ -56,7 +64,7 @@ def parse_medicaltimes_list(
             source_group="industry",
             section=section,
             source_id=sid,
-            url="https://www.medicaltimes.com/Main/News/NewsView.html?ID=" + sid,
+            url=medicaltimes_detail_url(sid),
             title=title or "[제목 확인 필요] 메디칼타임즈 기사 " + sid,
             published_at=date,
             verification="metadata_only" if title else "needs_title_review",
@@ -113,10 +121,10 @@ def fetch_medicaltimes_detail(url):
     sid = medicaltimes_article_id(url)
     if not sid:
         raise MessageError("MEDICALTIMES_URL_INVALID")
-    target = "https://www.medicaltimes.com/Main/News/NewsView.html?ID=" + sid
+    target = medicaltimes_detail_url(sid)
     with requests.Session() as session:
         try:
-            res = get(session, target, "www.medicaltimes.com")
+            res = get(session, target, MEDICALTIMES_DOMAIN)
         except requests.RequestException as exc:
             raise MessageError(
                 "ARTICLE_LOOKUP_FAILED",

@@ -10,13 +10,12 @@ import requests
 from bs4 import BeautifulSoup
 
 from meditip.collect.http_client import get
-from meditip.collect.source_links import SEARCH, approval_search_url
+from meditip.collect.source_links import LANDING, ROOT, SEARCH, approval_search_url
 from meditip.collect.strategies.date_parsing import norm_date
 from meditip.core.db import log_run, save_item
 from meditip.core.messages import MessageError
 
-DOMAIN='nedrug.mfds.go.kr'
-ROOT='https://'+DOMAIN
+DOMAIN=urlsplit(ROOT).hostname
 SPECS={
     'clinical':(
                 ('순번','진행현황','의뢰자','제품명','임상시험 제목','임상시험 단계','개발지역','실시기관','승인일'), '임상시험 제목','승인일','clinical.approval'),
@@ -170,9 +169,7 @@ def import_approval_bytes(con,content,kind='clinical',edition=None):
     import io
     rows=csv.DictReader(io.StringIO(decoded))
     if not rows.fieldnames:raise MessageError('CSV_EMPTY')
-    official={'clinical':'https://nedrug.mfds.go.kr/searchClinic',
-              'treatment':'https://nedrug.mfds.go.kr/pbp/CCBBQ01',
-              'drug':'https://nedrug.mfds.go.kr/pbp/CCBAE01'}
+    official_url=ROOT+LANDING[kind]
     n=0;skipped=[]
     for line,src in enumerate(rows,2):
         src={str(k or '').strip():str(v or '').strip() for k,v in src.items()}
@@ -192,7 +189,7 @@ def import_approval_bytes(con,content,kind='clinical',edition=None):
         item={'source_key':source_key,'source_group':kind,
               'section':{'clinical':'clinical.approval','treatment':'clinical.treatment','drug':'drug.approvals'}[kind],
               'source_id':event+':'+approved+':'+field('승인유형','구분','변경구분'),
-              'url':official[kind],'title':title,
+              'url':official_url,'title':title,
               'published_at':approved,'verification':'provided_export_not_source_verified',
               'relevance':'relevant','mandatory':True,
               'original_metadata':{'csv_row':src,'csv_line':line,'approval_kind':kind}}

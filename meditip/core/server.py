@@ -15,7 +15,7 @@ from meditip.collect.source_profiles import source_specs
 from meditip.collect.adapters.medicaltimes import fetch_medicaltimes_detail
 from meditip.collect.collection_service import collect_source
 from meditip.core.app_config import load_project_env
-from meditip.core.db import connect, get_edition
+from meditip.core.db import connect, get_edition, sync_source_labels
 from meditip.core.http import LocalHandler
 from meditip.core.jobs import BackgroundJobs
 from meditip.core.managed_files import ManagedFiles, workspace_for_db
@@ -106,6 +106,7 @@ def serve(
     # Recompute only machine proposals for existing edition items on upgrade.
     # prepare() deliberately does not replace human choices or manually edited text.
     with connect(db_path) as con:
+        sync_source_labels(con, configured.values())
         editorial_defaults = (
             yaml.safe_load(editorial_path.read_text(encoding="utf8")) or {}
         )

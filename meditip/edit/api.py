@@ -51,7 +51,7 @@ def route_get_api_edition(self, ctx, p):
         runs = [
             dict(r)
             for r in con.execute(
-                "SELECT * FROM runs WHERE edition_id=? ORDER BY id DESC LIMIT 200",
+                "SELECT r.*,sc.label AS source_label FROM runs r LEFT JOIN source_catalog sc ON sc.source_key=r.source_key WHERE r.edition_id=? ORDER BY r.id DESC LIMIT 200",
                 (active["edition"],),
             )
         ]

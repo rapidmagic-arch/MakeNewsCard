@@ -2,7 +2,7 @@
 
 import yaml
 
-from meditip.core.db import connect, get_edition
+from meditip.core.db import connect, get_edition, sync_source_labels
 from meditip.core.messages import MessageError, error_payload
 from meditip.review.ai_review import configured as ai_configured
 from meditip.review.review_groups import list_groups
@@ -93,6 +93,8 @@ def _source_mutation(self, ctx, obj, operation):
             self._json(error_payload("COLLECTION_BUSY"), 409)
             return
         sources = operation(ctx.sources_path, ctx.configured, obj)
+        with connect(ctx.db_path) as con:
+            sync_source_labels(con, ctx.configured.values())
         self._json({"ok": True, "sources": sources})
 
 

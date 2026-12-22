@@ -51,3 +51,16 @@ def test_custom_source_gets_group_default_profile():
     mfds = source_profile({'key': 'custom_y', 'label': '새 게시판', 'group': 'mfds'})
     assert mfds['pagination'] == 'server_period_page'
     assert mfds['parse'] == 'mfds_board_link_or_onclick'
+
+
+def test_explicit_config_url_is_not_replaced_by_old_hardcoded_fallback():
+    from copy import deepcopy
+    cfg=deepcopy(CONFIG)
+    for media in cfg["sources"]["industry"]["media"]:
+        if media["key"]=="medisobizanews":
+            media["url"]="https://www.medisobizanews.com/"
+        if media["key"]=="kpanews":
+            media["url"]="https://www.kpanews.co.kr/"
+    actual={spec["key"]:spec["url"] for spec in source_specs(cfg)}
+    assert actual["medisobizanews"]=="https://www.medisobizanews.com/"
+    assert actual["kpanews"]=="https://www.kpanews.co.kr/"

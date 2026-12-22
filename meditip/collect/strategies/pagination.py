@@ -302,9 +302,7 @@ class PaginationStrategy:
 
 def resolve_pagination(spec, profile):
     """Select a navigation strategy independently of article/date parsing."""
-    from meditip.collect.source_profiles import _known_list_url
-
-    base = _known_list_url(spec)
+    base = spec["url"]
     return PaginationStrategy(
         profile["pagination"],
         normalize_start_url(base, profile=profile),

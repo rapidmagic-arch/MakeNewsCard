@@ -146,12 +146,12 @@ def test_list_next_url_page_fallback_keeps_total():
     assert list_next_url(html, base, {base}) is None
 
 
-def test_medisobiza_homepage_url_normalized_to_list():
+def test_medisobiza_configured_homepage_is_preserved():
     config = {'sources': {'mfds': {'boards': []}, 'industry': {'media': [
         {'key': 'medisobizanews', 'label': '메디소비자뉴스',
          'url': 'https://www.medisobizanews.com/'}]}}}
     spec = list(source_specs(config))[0]
-    assert spec['url'].endswith('/news/articleList.html?box_idxno=&view_type=sm')
+    assert spec['url']=='https://www.medisobizanews.com/'
 
 
 def test_medisobiza_pages_until_period_start_without_pagination_links(tmp_path):

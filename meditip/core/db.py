@@ -74,6 +74,9 @@ def setup(con):
     CREATE UNIQUE INDEX IF NOT EXISTS idx_item_event ON items(source_key,url,source_id);
     CREATE INDEX IF NOT EXISTS idx_items_date ON items(published_at);
     CREATE INDEX IF NOT EXISTS idx_items_source_identity ON items(source_key,source_id,source_group);
+    CREATE TABLE IF NOT EXISTS source_catalog (
+      source_key TEXT PRIMARY KEY, label TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS item_versions (
       item_id TEXT NOT NULL REFERENCES items(id), content_sha TEXT NOT NULL,
       snapshot TEXT NOT NULL, captured_at TEXT NOT NULL,
@@ -303,16 +306,25 @@ def get_edition(con, edition_id):
     return dict(e)
 
 
+def sync_source_labels(con, specs):
+    """Cache the configured display name without mutating an article or its history."""
+    con.executemany(
+        "INSERT INTO source_catalog(source_key,label) VALUES(?,?) "
+        "ON CONFLICT(source_key) DO UPDATE SET label=excluded.label",
+        [(str(spec["key"]), str(spec["label"])) for spec in specs if spec.get("key") and spec.get("label")],
+    )
+
+
 def edition_rows(con, edition_id):
     e = get_edition(con, edition_id)
     return [
         dict(x)
         for x in con.execute(
-            """SELECT i.*,d.include_detail,d.top_selected,d.top_rank,
+            """SELECT i.*,sc.label AS source_label,d.include_detail,d.top_selected,d.top_rank,
       d.section_override,d.title_override,d.summary_override,d.rule_score,d.rule_reason,
       d.ai_score,d.ai_reason,d.ai_summary,d.ai_section,d.ai_recommended,d.ai_relevance,
       d.company_rank,d.company_selected,d.rule_section,d.rule_relevance,d.rule_recommended,d.rule_group_id,d.detail_reviewed,d.section_reviewed
-      FROM decisions d JOIN items i ON i.id=d.item_id
+      FROM decisions d JOIN items i ON i.id=d.item_id LEFT JOIN source_catalog sc ON sc.source_key=i.source_key
       WHERE d.edition_id=? ORDER BY i.published_at DESC,i.title""",
             (edition_id,),
         )

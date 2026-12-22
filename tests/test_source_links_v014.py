@@ -94,3 +94,12 @@ def test_public_screen_query_defaults_preserve_dynamic_dates_and_page():
     assert drug['sDateGb']==['date'] and drug['sPermitDateStart']==[start] and drug['sPermitDateEnd']==[end]
     assert all(drug[key]==[''] for key in ('limit','sort','garaInputBox','sItemName','sEntpName','btnSearch'))
     assert not ({'sYear','sMonth','sWeek'} & drug.keys())
+
+
+def test_editor_fallback_approval_links_share_official_query_contract():
+    from meditip.core.ui_assets import read_editor
+    path=ROOT/'meditip/ui/editor.html'
+    assert 'https://nedrug.mfds.go.kr/' not in path.read_text(encoding='utf8')
+    soup=BeautifulSoup(read_editor(path),'html.parser')
+    for kind,element in [('clinical','approvalClinicalLink'),('treatment','approvalTreatmentLink'),('drug','approvalDrugLink')]:
+        assert soup.select_one('#'+element)['href']==approval_search_url(kind,None,None)
