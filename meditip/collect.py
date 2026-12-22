@@ -239,7 +239,21 @@ def _page_query_url(current_url,target):
     return urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
 
 
-def list_next_url(content,current_url,seen_urls):
+def _pagination_extra_params(soup):
+    """total/box_idxno from the page's own pagination links (NDSoft lists).
+
+    articleList platforms carry total/box_idxno alongside page; dropping
+    them can make the server repeat the first page, which the scan then
+    reads as a repeated signature and stops after one page.
+    """
+    extra={}
+    for a in soup.find_all('a',href=True):
+        for name,value in parse_qsl(urlsplit(a['href']).query,keep_blank_values=True):
+            if name in ('total','box_idxno') and name not in extra:
+                extra[name]=value
+    return extra
+
+def list_next_url(content,current_url,seen_urls,page_fallback=False):
     """Follow the list page's own pagination; never guess parameter names.
 
     Numeric labels decide the target page, so an unrecognised parameter name
@@ -297,10 +311,25 @@ def list_next_url(content,current_url,seen_urls):
         if url is None:
             name,current_no=_page_param(urlsplit(current_url).query)
             query=dict(parse_qsl(urlsplit(current_url).query,keep_blank_values=True))
+            for pname,pvalue in _pagination_extra_params(soup).items():
+                query.setdefault(pname,pvalue)
             query[name or 'page']=str(target)
             base=urlsplit(current_url)
             url=urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
         return url if url not in seen_urls and url!=current_url else None
+    if page_fallback:
+        # page 파라미터 수집원인데 숫자·다음·더보기 링크를 찾지 못한 경우:
+        # 현재 주소의 파라미터를 유지한 채 page만 올려 직접 요청한다.
+        # 서버가 page를 무시하면 같은 목록 반복 검사에서 멈춘다.
+        query=dict(parse_qsl(urlsplit(current_url).query,keep_blank_values=True))
+        for pname,pvalue in _pagination_extra_params(soup).items():
+            query.setdefault(pname,pvalue)
+        name,_=_page_param(urlsplit(current_url).query)
+        query[name or 'page']=str(current+1)
+        base=urlsplit(current_url)
+        url=urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
+        if url not in seen_urls and url!=current_url:
+            return url
     return None
 
 
@@ -414,12 +443,26 @@ def parse_public_list(content,base,source_key,source_group,section):
     return list(out.values())
 
 
+# 알려진 수집원의 목록 시작 주소. 예전 설정에 홈페이지 주소가 남아 있으면
+# 목록 주소로 바꿔, 첫 화면 기사만 읽고 끝나는 수집을 막는다.
+DEFAULT_LIST_URLS={
+ 'medisobizanews':'https://www.medisobizanews.com/news/articleList.html?box_idxno=&view_type=sm',
+ 'kpanews':'https://www.kpanews.co.kr/news/articleList.html?view_type=sm',
+}
+
+def _known_list_url(spec):
+    default=DEFAULT_LIST_URLS.get(spec.get('key'))
+    if default and urlsplit(spec.get('url') or '').path in ('','/'):
+        return default
+    return spec.get('url')
+
 def source_specs(config):
     for board in config['sources']['mfds']['boards']:
         spec={**board,'group':'mfds','method':'mfds_board'}
         yield {**spec,**source_profile(spec)}
     for media in config['sources']['industry']['media']:
         spec={**media,'group':'industry','method':'public_list','html_section':'industry.unclassified'}
+        spec['url']=_known_list_url(spec)
         yield {**spec,**source_profile(spec)}
     # Approval APIs / Excel and BD files are explicitly separate connectors, not page scraping
 
@@ -532,7 +575,7 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
             if truncated:issues.append(cap_issue)
             issues.append('RSS discovery only; list-page coverage must be checked independently')
         else:
-            next_url=normalize_start_url(spec['url']);seen_urls=set();prev_signature=None
+            next_url=normalize_start_url(_known_list_url(spec));seen_urls=set();prev_signature=None
             for page in range(1,MAX_SCAN_PAGES+1):
                 url=(mfds_list_url(spec['url'],page,start,end) if grp=='mfds'
                      else next_url)
@@ -566,6 +609,9 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
                     break
                 signature=tuple(x['url'] for x in rows)
                 if signature==prev_signature:
+                    dated=[x['published_at'] for x in rows if x['published_at']]
+                    if dated and min(dated)>=start:
+                        issues.append('확인 필요: 다음 페이지가 같은 목록으로 반복되어 기간 전체를 읽지 못했습니다. 수집 URL의 페이지 파라미터를 확인해 주세요.')
                     break # site ignored the page parameter; further pages repeat
                 prev_signature=signature
                 fresh=0;remaining=False
@@ -593,7 +639,7 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
                         issues.append(f'확인 필요: 최대 {MAX_SCAN_PAGES}페이지까지 읽었으나 수집 기간 시작일 이전 기사에 닿지 못했습니다. 기간을 나눠 수집해 주세요.')
                     break
                 if grp=='industry':
-                    nxt=list_next_url(r.content,r.url,seen_urls)
+                    nxt=list_next_url(r.content,r.url,seen_urls,page_fallback=source_profile(spec)['pagination']=='page_param')
                     if nxt is None:
                         if dated and min(dated)>=start:
                             issues.append('확인 필요: 기간 안 기사가 더 있을 수 있으나 다음 페이지 링크를 찾지 못했습니다.')

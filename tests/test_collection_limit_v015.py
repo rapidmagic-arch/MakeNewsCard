@@ -1,7 +1,7 @@
 """Period paging with a per-source record cap (default 60, adjustable)."""
 from urllib.parse import parse_qs, urlparse
 
-from meditip.collect import collect_source, list_next_url
+from meditip.collect import collect_source, list_next_url, source_specs
 from meditip.db import connect, setup
 
 
@@ -128,3 +128,49 @@ def test_list_next_url_offset_param():
     assert 'num_start=16' in nxt
     nxt2 = list_next_url(html, nxt, {base, nxt})
     assert 'num_start=31' in nxt2
+
+
+def test_list_next_url_page_fallback_keeps_total():
+    # 메디소비자뉴스 articleList: 숫자 페이지 링크가 없어도 page를 올려
+    # 직접 요청하고, 페이지네이션 링크의 total/box_idxno를 유지한다.
+    html = ('<ul><li><span class="date">2026-12-20</span>'
+            '<a href="/news/articleView.html?idxno=1">기사 제목입니다</a></li></ul>'
+            '<a href="/news/articleList.html?page=1&total=92963&box_idxno=&view_type=sm">1</a>')
+    base = 'https://www.medisobizanews.com/news/articleList.html?box_idxno=&view_type=sm'
+    nxt = list_next_url(html, base, {base}, page_fallback=True)
+    assert 'page=2' in nxt and 'total=92963' in nxt and 'view_type=sm' in nxt
+    # fallback 없이는 기존대로 None (오프셋 방식 수집원 보호)
+    assert list_next_url(html, base, {base}) is None
+
+
+def test_medisobiza_homepage_url_normalized_to_list():
+    config = {'sources': {'mfds': {'boards': []}, 'industry': {'media': [
+        {'key': 'medisobizanews', 'label': '메디소비자뉴스',
+         'url': 'https://www.medisobizanews.com/'}]}}}
+    spec = list(source_specs(config))[0]
+    assert spec['url'].endswith('/news/articleList.html?box_idxno=&view_type=sm')
+
+
+def test_medisobiza_pages_until_period_start_without_pagination_links(tmp_path):
+    # 페이지네이션 링크가 없는 목록에서도 기간 시작일까지 페이지를 넘긴다.
+    def page(items):
+        rows = ''.join(
+            f'<li><span class="date">{date}</span>'
+            f'<a href="/news/articleView.html?idxno={n}">메디소비자뉴스 기사 {n}번 제목</a></li>'
+            for n, date in items)
+        return f'<ul>{rows}</ul>'
+    session = MediaSession({
+        1: page([(n, '2026-12-22') for n in range(1, 21)]),
+        2: page([(n, '2026-12-20') for n in range(21, 41)]),
+        3: page([(n, '2026-12-14') for n in range(41, 61)]),
+        4: page([(61, '2026-12-10')]),
+    })
+    spec = {'key': 'medisobizanews', 'group': 'industry',
+            'url': 'https://www.medisobizanews.com/news/articleList.html?box_idxno=&view_type=sm',
+            'html_section': 'industry.unclassified'}
+    with connect(tmp_path / 'news.db') as c:
+        setup(c)
+        report = collect_source(c, spec, '2026-12-14', '2026-12-20',
+                                delay=0, session=session)
+    assert report['pages'] == 4
+    assert report['records'] == 40  # 12-20 20건 + 12-14 20건

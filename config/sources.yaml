@@ -36,7 +36,7 @@ sources:
     confirmed_public_rss: false  # not verified by current research, not a claim of absence
     media:
       - {key: "dailypharm", label: "데일리팜", url: "https://www.dailypharm.com/user/news", pagination: "page_param", parse: "generic_article_link", rights_check_required: true}
-      - {key: "medisobizanews", label: "메디소비자뉴스", url: "https://www.medisobizanews.com/news/articleList.html?view_type=sm", pagination: "page_param", parse: "generic_article_link", rights_check_required: true}
+      - {key: "medisobizanews", label: "메디소비자뉴스", url: "https://www.medisobizanews.com/news/articleList.html?box_idxno=&view_type=sm", pagination: "page_param", parse: "generic_article_link", rights_check_required: true}
       - {key: "medicaltimes", label: "메디칼타임즈", url: "https://www.medicaltimes.com/Main/News/List.html?page=1&MainCate=&SubCate=&News_Level=&SectionTop=&ReporterID=&TargetDate=&keyword=", pagination: "page_param", parse: "medicaltimes_card", rights_check_required: true}
       - {key: "kpanews", label: "약사공론", url: "https://www.kpanews.co.kr/news/articleList.html?view_type=sm", pagination: "load_more_page", parse: "generic_article_link", access_check_required: true, rights_check_required: true}
       - {key: "yakup", label: "약업신문", url: "https://www.yakup.com/news/index.html", pagination: "offset_num_start", parse: "generic_article_link", rights_check_required: true}
