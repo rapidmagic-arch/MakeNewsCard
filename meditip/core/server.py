@@ -54,11 +54,17 @@ def serve(db_path, template_path, editor_path, edition_id, port=8765,
     for name in ('meditip-banner-hd.jpg','meditip-footer-hd.jpg','meditip-mvp-banner.jpg'):
         asset=root/'assets'/'newsletter'/name
         if asset.is_file():managed.save('branding/defaults',name,asset.read_bytes(),'.jpg')
+        else:
+            svg=root/'assets'/'newsletter'/(name+'.svg')
+            if svg.is_file():
+                import base64 as _b64
+                m=re.search(r'base64,([A-Za-z0-9+/=]+)',svg.read_text(encoding='utf8'))
+                if m:managed.save('branding/defaults',name,_b64.b64decode(m.group(1)),'.jpg')
     editor = read_editor(editor_path)
     editor_js = (root/'assets'/'editor.js').read_text(encoding='utf8')
     editor_css = (root/'assets'/'editor.css').read_text(encoding='utf8')
-    sources_path = Path(sources_path or root/'config'/'sources.yaml')
-    editorial_path = Path(editorial_path or root/'config'/'editorial.yaml')
+    sources_path = Path(sources_path or root.parent.parent/'config'/'sources.yaml')
+    editorial_path = Path(editorial_path or root.parent.parent/'config'/'editorial.yaml')
     configured = {s['key']: s for s in source_specs(yaml.safe_load(sources_path.read_text(encoding='utf8')))}
     # Recompute only machine proposals for existing edition items on upgrade.
     # prepare() deliberately does not replace human choices or manually edited text.

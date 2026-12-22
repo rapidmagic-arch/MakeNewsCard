@@ -85,8 +85,16 @@ def default_footer(template_path):
     return bundled_image(template_path,'meditip-footer-hd.jpg')
 
 def bundled_image(template_path,name):
-    path=Path(template_path).resolve().parent.parent/'assets'/'newsletter'/name
-    return 'data:image/jpeg;base64,'+base64.b64encode(path.read_bytes()).decode('ascii') if path.is_file() else ''
+    base=Path(template_path).resolve().parent.parent.parent/'ui'/'assets'/'newsletter'
+    path=base/name
+    if path.is_file():
+        return 'data:image/jpeg;base64,'+base64.b64encode(path.read_bytes()).decode('ascii')
+    svg=base/(name+'.svg')
+    if svg.is_file():
+        import re as _re
+        m=_re.search(r'base64,([A-Za-z0-9+/=]+)',svg.read_text(encoding='utf8'))
+        if m:return 'data:image/jpeg;base64,'+m.group(1)
+    return ''
 
 def contact_lines(data):
     result=[]

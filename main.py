@@ -67,7 +67,7 @@ def main():
     args=p.parse_args()
     if args.command=='serve':
         with connect(args.db) as con:setup(con);get_edition(con,args.edition)
-        return serve(args.db,ROOT/'templates'/'892_slots_original.html',ROOT/'editor.html',args.edition,args.port)
+        return serve(args.db,ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html',ROOT/'meditip'/'ui'/'editor.html',args.edition,args.port)
     with connect(args.db) as con:
         setup(con)
         if args.command=='init':print('SQLite initialized:',args.db)
@@ -102,7 +102,7 @@ def main():
             ManagedFiles(workspace_for_db(args.db)).save('imports/unassigned/approval/'+args.kind,path.name,path.read_bytes(),'.csv')
             print(json.dumps(import_approval_csv(con,args.path,args.kind),ensure_ascii=False,indent=2))
         elif args.command=='export-html':
-            html=confirmed_html(con,args.id) or render(con,args.id,ROOT/'templates'/'892_slots_original.html')
+            html=confirmed_html(con,args.id) or render(con,args.id,ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html')
             if not args.out:
                 managed=ManagedFiles(workspace_for_db(args.db))
                 saved=managed.export_file(args.id,'confirmed' if confirmed_html(con,args.id) is not None else 'draft','newsletter',html,'.html')
@@ -133,7 +133,7 @@ def main():
                    'issue_number':e['issue_number'],'confirmed_at':e['confirmed_at']},ensure_ascii=False,indent=2))
         elif args.command=='confirm':
             if not args.acknowledge:raise ValueError('Use --acknowledge after reviewing warnings and output')
-            print(json.dumps(confirm(con,args.id,ROOT/'templates'/'892_slots_original.html',
+            print(json.dumps(confirm(con,args.id,ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html',
                                      args.by,args.number),ensure_ascii=False,indent=2))
         elif args.command=='ai-review':
             payload=review_payload(con,args.id)
