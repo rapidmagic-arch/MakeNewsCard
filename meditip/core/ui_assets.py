@@ -35,6 +35,8 @@ SCRIPT_FILES = (
     "modules/shared/help.js",
     "modules/review/review_flow.js",
     "modules/settings/source_management.js",
+    "modules/settings/recipients.js",
+    "modules/settings/mail_send.js",
     "modules/settings/directsend.js",
     "modules/settings/tabs.js",
     "editor.js",

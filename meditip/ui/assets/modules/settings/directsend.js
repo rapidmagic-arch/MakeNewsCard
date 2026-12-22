@@ -7,6 +7,7 @@ document.addEventListener('click',async e=>{
   const r=await api('/api/settings/directsend/save',{enabled:$('dsEnabled').checked,username:$('dsUsername').value.trim(),api_key:$('dsApiKey').value.trim(),sender_name:$('dsSenderName').value.trim(),sender:$('dsSender').value.trim()});
   $('dsApiKey').value='';
   $('dsApiKey').placeholder=r.directsend.key_configured?(uiText("UI_SETTINGS_003")+r.directsend.key_masked+uiText("UI_SETTINGS_004")):uiText("UI_SETTINGS_005");
+  syncMailSettings(r.directsend);
   status.textContent=(r.directsend.enabled?uiText("UI_SETTINGS_006"):uiText("UI_SETTINGS_007"))+(r.directsend.key_configured?uiText("UI_SETTINGS_008"):uiText("UI_SETTINGS_009"));
  }catch(err){status.textContent=err.message;}
  finally{btn.disabled=false;}

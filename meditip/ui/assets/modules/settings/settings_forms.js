@@ -37,6 +37,7 @@ async function loadSettings(){const r=await fetch('/api/settings');if(!r.ok)thro
  reviewGroups=j.review_groups||[];renderReviewGroups();showBranding(j.branding||{});
  $('managedFilesPath').textContent=j.managed_files?.root||uiText("UI_SETTINGS_049");$('openManagedFiles').disabled=!j.managed_files?.can_open;$('copyManagedPath').disabled=!j.managed_files?.root;
  const ds=j.directsend||{};$('dsEnabled').checked=Boolean(ds.enabled);$('dsUsername').value=ds.username||'';$('dsSenderName').value=ds.sender_name||'';$('dsSender').value=ds.sender||'';$('dsApiKey').value='';$('dsApiKey').placeholder=ds.key_configured?(uiText("UI_SETTINGS_003")+ds.key_masked+uiText("UI_SETTINGS_004")):uiText("UI_SETTINGS_005");$('dsStatus').textContent=(ds.enabled?uiText("UI_SETTINGS_006"):uiText("UI_SETTINGS_007"))+' · '+(ds.key_configured?uiText("UI_SETTINGS_050"):uiText("UI_SETTINGS_051"));
+ syncMailSettings(ds);
  aiReady=Boolean(j.ai_api_available);
  $('runAi').disabled=!aiReady||db?.edition?.status==='confirmed'||lastAi==='running';
  $('settingAi').textContent=aiReady?uiText("UI_SETTINGS_052"):uiText("UI_SETTINGS_053");

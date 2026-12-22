@@ -35,12 +35,12 @@ def validate_template_id(template_id):
     return template_id
 
 
-def render_outlook_cards(con, edition_id, final=False, preview=False):
+def render_outlook_cards(con, edition_id, final=False, preview=False, snapshot=None):
     """Static Outlook-friendly email; same editorial decisions as classic renderer."""
 
     branding = get_branding(con)
-    edition = get_edition(con, edition_id)
-    rows = edition_rows(con, edition_id)
+    edition = snapshot["edition"] if snapshot else get_edition(con, edition_id)
+    rows = snapshot["items"] if snapshot else edition_rows(con, edition_id)
     issue = (
         ("제" + edition["issue_number"] + "호")
         if edition.get("issue_number")
@@ -277,11 +277,11 @@ def render_outlook_cards(con, edition_id, final=False, preview=False):
     return "".join(parts)
 
 
-def render_directsend(con, edition_id, final=False):
+def render_directsend(con, edition_id, final=False, snapshot=None):
     """DirectSend HTML editor fragment: table layout, inline CSS only,
     no html/head/body wrapper and no base64 data-URI images, which the
     DirectSend editor strips and which bloat the pasted HTML."""
-    html = render_outlook_cards(con, edition_id, final=final, preview=not final)
+    html = render_outlook_cards(con, edition_id, final=final, preview=not final, snapshot=snapshot)
     start = html.find("<table")
     end = html.rfind("</table>")
     if start < 0 or end < 0:

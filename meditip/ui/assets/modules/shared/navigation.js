@@ -18,6 +18,7 @@ function updateEditionState(){if(!db)return;const ed=db.edition;
  $('templateChoice').value=ed.template_id||'classic';
  $('templateChoice').disabled=ed.status==='confirmed';
  $('templateMessage').textContent=ed.status==='confirmed'?uiText("UI_SHARED_047"):'';
+ $('newsletterSend').disabled=!locked;
  $('confirmIssue').disabled=ed.status==='confirmed';$('runAi').disabled=ed.status==='confirmed'||!aiReady||lastAi==='running';$('issueNumber').disabled=ed.status==='confirmed';
  $('startCollection').disabled=ed.status==='confirmed'||collectionRunning;updateSourceToggles();
  $('newEdition').disabled=collectionRunning;

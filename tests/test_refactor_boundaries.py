@@ -31,12 +31,16 @@ def test_route_registry_preserves_all_endpoints():
     )
     for name, registry, count in (
         ("GET_ROUTES", GET_ROUTES, 16),
-        ("POST_ROUTES", POST_ROUTES, 29),
+        ("POST_ROUTES", POST_ROUTES, 38),
     ):
         paths = [path for domain in domains for path in getattr(domain, name)]
         assert len(paths) == len(set(paths)) == len(registry) == count
         assert set(paths) == set(registry)
         assert all(callable(route) for route in registry.values())
+    assert {"/api/mail/" + suffix for suffix in (
+        "recipients", "recipients/save", "recipients/archive", "recipients/restore",
+        "recipients/csv-preview", "recipients/csv-import", "preview", "send", "history",
+    )} <= set(POST_ROUTES)
 
 
 def test_editor_manifest_contains_each_javascript_file_once():

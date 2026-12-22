@@ -5,8 +5,11 @@ import binascii
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from dotenv import dotenv_values
 
 from meditip.core.messages import MessageError
 
@@ -110,15 +113,18 @@ def contact_lines(data):
 
 DIRECTSEND_ENV_KEYS = ('DIRECTSEND_ENABLED', 'DIRECTSEND_USERNAME', 'DIRECTSEND_API_KEY', 'DIRECTSEND_SENDER', 'DIRECTSEND_SENDER_NAME')
 
-def _directsend_settings(workspace):
+def _directsend_values(workspace):
     values = {key: os.environ.get(key, '') for key in DIRECTSEND_ENV_KEYS}
     env_path = Path(workspace) / '.env'
     if env_path.is_file():
-        for line in env_path.read_text(encoding='utf8').splitlines():
-            if '=' in line and not line.lstrip().startswith('#'):
-                key, value = line.split('=', 1)
-                if key.strip() in values and not values[key.strip()]:
-                    values[key.strip()] = value.strip().strip('"').strip("'")
+        stored = dotenv_values(env_path, encoding="utf8", interpolate=False)
+        for key in values:
+            if not values[key]:
+                values[key] = stored.get(key) or ""
+    return values
+
+def _directsend_settings(workspace):
+    values = _directsend_values(workspace)
     key = values['DIRECTSEND_API_KEY']
     return {'enabled': values['DIRECTSEND_ENABLED'].strip().lower() in ('1', 'true', 'yes', 'on'),
             'username': values['DIRECTSEND_USERNAME'], 'sender': values['DIRECTSEND_SENDER'],
@@ -140,6 +146,8 @@ def _save_directsend_settings(workspace, obj):
         if not isinstance(value, str) or len(value) > 500 or '\n' in value or '\r' in value:
             raise MessageError('DIRECTSEND_SETTINGS_INVALID')
         value = value.strip()
+        if field == 'sender_name' and len(value) > 35:
+            raise MessageError('MAIL_SENDER_NAME_LIMIT')
         if field == 'api_key' and not value:
             continue  # 빈 입력은 기존 키 유지
         updates[env_key] = value
@@ -152,13 +160,24 @@ def _save_directsend_settings(workspace, obj):
     for line in lines:
         key = line.split('=', 1)[0].strip() if '=' in line else ''
         if key in updates:
-            out.append(key + '=' + updates[key]); seen.add(key)
+            if key not in seen:
+                out.append(key + '=' + json.dumps(updates[key], ensure_ascii=False))
+                seen.add(key)
         else:
             out.append(line)
     for key, value in updates.items():
         if key not in seen:
-            out.append(key + '=' + value)
-    env_path.write_text('\n'.join(out) + '\n', encoding='utf8')
+            out.append(key + '=' + json.dumps(value, ensure_ascii=False))
+    # Avoid replacing the prior settings with a partially written file.
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf8", dir=env_path.parent, delete=False) as handle:
+            temp_path = Path(handle.name)
+            handle.write('\n'.join(out) + '\n')
+        os.replace(temp_path, env_path)
+    finally:
+        if temp_path is not None and temp_path.exists():
+            temp_path.unlink()
     for key, value in updates.items():
         os.environ[key] = value
     return _directsend_settings(workspace)

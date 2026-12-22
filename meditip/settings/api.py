@@ -6,6 +6,10 @@ from meditip.core.db import connect, get_edition
 from meditip.core.messages import MessageError, error_payload
 from meditip.review.ai_review import configured as ai_configured
 from meditip.review.review_groups import list_groups
+from meditip.settings.mail_delivery import history, preview_mail, send_mail
+from meditip.settings.recipients import (
+    archive_recipient, import_csv, list_recipients, preview_csv, restore_recipient, save_recipient,
+)
 from meditip.settings.publication_settings import (
     _directsend_settings,
     _save_directsend_settings,
@@ -125,6 +129,58 @@ def route_post_api_settings_directsend_save(self, ctx, p, obj):
         return
 
 
+def route_post_mail_recipients(self, ctx, p, obj):
+    with connect(ctx.db_path) as con:
+        recipients = list_recipients(con)
+    self._json({"recipients": recipients})
+
+
+def route_post_mail_recipient_change(self, ctx, p, obj):
+    with connect(ctx.db_path) as con:
+        con.execute("BEGIN IMMEDIATE")
+        if p.endswith("/save"):
+            save_recipient(con, obj)
+        elif p.endswith("/archive"):
+            archive_recipient(con, obj.get("id"))
+        else:
+            restore_recipient(con, obj.get("id"))
+        recipients = list_recipients(con)
+    self._json({"ok": True, "recipients": recipients})
+
+
+def route_post_mail_csv(self, ctx, p, obj):
+    with connect(ctx.db_path) as con:
+        if p.endswith("csv-preview"):
+            result = preview_csv(con, obj.get("file_base64"))
+        else:
+            result = import_csv(con, obj.get("file_base64"), obj.get("fingerprint"))
+            result["recipients"] = list_recipients(con)
+    self._json(result)
+
+
+def _require_active_edition(ctx, obj):
+    if obj.get("mode") == "newsletter" and obj.get("edition_id") != ctx.active["edition"]:
+        raise MessageError("MAIL_PREVIEW_CHANGED")
+
+
+def route_post_mail_preview(self, ctx, p, obj):
+    _require_active_edition(ctx, obj)
+    with connect(ctx.db_path) as con:
+        result = preview_mail(con, ctx.workspace, ctx.token, obj)
+    self._json(result)
+
+
+def route_post_mail_send(self, ctx, p, obj):
+    _require_active_edition(ctx, obj)
+    self._json(send_mail(ctx.db_path, ctx.workspace, ctx.token, obj))
+
+
+def route_post_mail_history(self, ctx, p, obj):
+    with connect(ctx.db_path) as con:
+        result = history(con)
+    self._json({"history": result})
+
+
 GET_ROUTES = {
     "/api/settings": route_get_api_settings,
 }
@@ -139,4 +195,13 @@ POST_ROUTES = {
     "/api/settings/sources/add": route_post_api_settings_sources_add,
     "/api/settings/sources/delete": route_post_api_settings_sources_add,
     "/api/settings/directsend/save": route_post_api_settings_directsend_save,
+    "/api/mail/recipients": route_post_mail_recipients,
+    "/api/mail/recipients/save": route_post_mail_recipient_change,
+    "/api/mail/recipients/archive": route_post_mail_recipient_change,
+    "/api/mail/recipients/restore": route_post_mail_recipient_change,
+    "/api/mail/recipients/csv-preview": route_post_mail_csv,
+    "/api/mail/recipients/csv-import": route_post_mail_csv,
+    "/api/mail/preview": route_post_mail_preview,
+    "/api/mail/send": route_post_mail_send,
+    "/api/mail/history": route_post_mail_history,
 }

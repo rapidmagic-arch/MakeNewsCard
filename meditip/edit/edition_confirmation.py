@@ -13,6 +13,7 @@ from meditip.core.messages import (
 from meditip.edit.decisions import company_output_rows
 from meditip.preview.content_blocks import top_output_rows
 from meditip.preview.rendering import render
+from meditip.preview.mail_templates import render_directsend
 
 
 def week_label(start, end):
@@ -112,10 +113,11 @@ def confirm(
             sort_keys=True,
         )
         sha = hashlib.sha256(html.encode("utf8")).hexdigest()
+        directsend_html = render_directsend(con, edition_id, final=True)
         con.execute(
-            """INSERT INTO edition_confirmations(edition_id,confirmed_at,confirmed_by,issue_number,html,raw_json,html_sha256)
-                       VALUES(?,?,?,?,?,?,?)""",
-            (edition_id, when, confirmed_by.strip(), issue_number, html, raw, sha),
+            """INSERT INTO edition_confirmations(edition_id,confirmed_at,confirmed_by,issue_number,html,raw_json,html_sha256,directsend_html)
+                       VALUES(?,?,?,?,?,?,?,?)""",
+            (edition_id, when, confirmed_by.strip(), issue_number, html, raw, sha, directsend_html),
         )
         con.execute(
             """UPDATE editions SET status='confirmed',confirmed_at=?,confirmed_by=?,issue_number=? WHERE id=?""",

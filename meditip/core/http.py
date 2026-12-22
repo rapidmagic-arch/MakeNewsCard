@@ -149,7 +149,7 @@ class LocalHandler(BaseHTTPRequestHandler):
                 if p == "/api/branding/save"
                 else (
                     4_000_000
-                    if p == "/api/approval/import"
+                    if p in ("/api/approval/import", "/api/mail/recipients/csv-preview", "/api/mail/recipients/csv-import")
                     else (1_500_000 if p == "/api/ai/import" else 100_000)
                 )
             )

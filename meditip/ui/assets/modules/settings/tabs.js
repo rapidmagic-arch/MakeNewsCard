@@ -4,4 +4,6 @@ document.addEventListener('click',e=>{
  const key=tab.dataset.settingsTab;
  document.querySelectorAll('[data-settings-tab]').forEach(t=>t.setAttribute('aria-selected',String(t===tab)));
  document.querySelectorAll('[data-settings-panel]').forEach(p=>{p.hidden=p.dataset.settingsPanel!==key;});
+ if(key==='recipients')loadMailRecipients();
+ if(key==='directsend')loadMailHistory();
 });

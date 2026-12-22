@@ -107,6 +107,27 @@ def setup(con):
     CREATE TABLE IF NOT EXISTS source_admin (
       id INTEGER PRIMARY KEY CHECK(id=1), salt BLOB NOT NULL, digest BLOB NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS mail_recipients (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL, email_key TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL DEFAULT '', company TEXT NOT NULL DEFAULT '',
+      active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS mail_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, mode TEXT NOT NULL,
+      edition_id TEXT REFERENCES editions(id), subject TEXT NOT NULL, sender TEXT NOT NULL,
+      sender_name TEXT NOT NULL DEFAULT '', body_sha256 TEXT NOT NULL,
+      preview_hash TEXT NOT NULL UNIQUE, status TEXT NOT NULL, mail_id TEXT,
+      provider_status TEXT, provider_sendtime TEXT, created_at TEXT NOT NULL, finished_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS mail_targets (
+      request_id INTEGER NOT NULL REFERENCES mail_requests(id),
+      recipient_id INTEGER REFERENCES mail_recipients(id), email TEXT NOT NULL, email_key TEXT NOT NULL,
+      name TEXT NOT NULL DEFAULT '', company TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY(request_id,email_key)
+    );
+    CREATE INDEX IF NOT EXISTS idx_mail_targets_email ON mail_targets(email_key,request_id);
+    CREATE INDEX IF NOT EXISTS idx_mail_requests_edition ON mail_requests(edition_id,status);
     CREATE TABLE IF NOT EXISTS newsletter_branding (key TEXT PRIMARY KEY,value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS edition_confirmations (
       edition_id TEXT PRIMARY KEY REFERENCES editions(id),
@@ -116,6 +137,9 @@ def setup(con):
     CREATE UNIQUE INDEX IF NOT EXISTS idx_confirmed_issue_number ON edition_confirmations(issue_number)
       WHERE issue_number IS NOT NULL;
     """)
+    confirmation_columns = {row[1] for row in con.execute("PRAGMA table_info(edition_confirmations)")}
+    if "directsend_html" not in confirmation_columns:
+        con.execute("ALTER TABLE edition_confirmations ADD COLUMN directsend_html TEXT")
     # Incremental migration: never drop previously collected articles or editorial decisions.
     run_columns = {row[1] for row in con.execute("PRAGMA table_info(runs)")}
     if "edition_id" not in run_columns:

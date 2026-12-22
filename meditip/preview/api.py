@@ -61,8 +61,9 @@ def route_get_export_directsend(self, ctx, p):
     active = ctx.active
     eid = active["edition"]
     with connect(db_path) as con:
-        frozen = confirmed_html(con, eid) is not None
-        html = render_directsend(con, eid, final=frozen)
+        row = con.execute("SELECT directsend_html,raw_json FROM edition_confirmations WHERE edition_id=?", (eid,)).fetchone()
+        frozen = row is not None
+        html = (row["directsend_html"] or render_directsend(con, eid, final=True, snapshot=json.loads(row["raw_json"]))) if frozen else render_directsend(con, eid, final=False)
     managed.export_file(
         eid, "confirmed" if frozen else "draft", "directsend", html, ".html"
     )
