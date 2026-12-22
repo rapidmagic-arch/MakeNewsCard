@@ -122,12 +122,12 @@ def test_list_next_url_offset_param():
     # yakup: num_start offset pagination with numeric labels.
     html = ''.join(
         f'<a href="/news/index.html?num_start={start}&cat=all">{n}</a>'
-        for n, start in ((1, 1), (2, 16), (3, 31)))
-    base = 'https://www.yakup.com/news/index.html'
+        for n, start in ((1, 0), (2, 16), (3, 32)))
+    base = 'https://www.yakup.com/news/index.html?num_start=0'
     nxt = list_next_url(html, base, {base})
     assert 'num_start=16' in nxt
     nxt2 = list_next_url(html, nxt, {base, nxt})
-    assert 'num_start=31' in nxt2
+    assert 'num_start=32' in nxt2
 
 
 def test_list_next_url_page_fallback_keeps_total():
@@ -196,3 +196,77 @@ def test_list_next_url_ignores_rank_number_article_links():
     html = ''.join(f'<a href="/user/news/{900 + n}">{n}</a>' for n in range(1, 11))
     base = 'https://www.dailypharm.com/user/news'
     assert list_next_url(html, base, {base}) is None
+
+
+def test_kpanews_short_date_gets_period_year():
+    # 약사공론 목록 날짜는 연도 없이 "12-22 19:29" 형태다. 기간 기준
+    # 연도를 붙여야 기간 판정과 멈춤 조건이 동작한다.
+    html = ('<ul>'
+            '<li><a href="/news/articleView.html?idxno=1">약사공론 기사 제목 하나</a>'
+            '<span>임태균 기자</span><span>12-22 19:29</span></li>'
+            '<li><a href="/news/articleView.html?idxno=2">약사공론 기사 제목 둘</a>'
+            '<span>김정주 기자</span><span>12-18 17:06</span></li></ul>')
+    base = 'https://www.kpanews.co.kr/news/articleList.html?view_type=sm'
+    rows = parse_public_list(html, base, 'kpanews', 'industry',
+                             'industry.unclassified',
+                             period=('2026-12-14', '2026-12-20'))
+    by_url = {r['url']: r['published_at'] for r in rows}
+    assert by_url['https://www.kpanews.co.kr/news/articleView.html?idxno=1'] == '2026-12-22'
+    assert by_url['https://www.kpanews.co.kr/news/articleView.html?idxno=2'] == '2026-12-18'
+    # 연말연시 기간: 12월 기사는 전년도, 1월 기사는 다음 해로 붙는다.
+    rows = parse_public_list(html.replace('12-22', '01-02').replace('12-18', '12-30'),
+                             base, 'kpanews', 'industry',
+                             'industry.unclassified',
+                             period=('2026-12-28', '2027-01-03'))
+    by_url = {r['url']: r['published_at'] for r in rows}
+    assert by_url['https://www.kpanews.co.kr/news/articleView.html?idxno=1'] == '2027-01-02'
+    assert by_url['https://www.kpanews.co.kr/news/articleView.html?idxno=2'] == '2026-12-30'
+
+
+def test_kpanews_pages_stop_at_period_start(tmp_path):
+    # 연도 없는 날짜도 기간 판정에 들어가, 기간 시작일보다 오래된
+    # 페이지에서 멈추고 기간 밖 기사는 수집되지 않는다.
+    def page(items, next_page=None):
+        rows = ''.join(
+            f'<li><a href="/news/articleView.html?idxno={n}">약사공론 기사 {n}번 제목</a>'
+            f'<span>기자</span><span>{date} 12:00</span></li>'
+            for n, date in items)
+        button = (f'<button type="button" class="list-btn-more" '
+                  f'data-page="{next_page}">더보기</button>') if next_page else ''
+        return f'<ul>{rows}</ul>{button}'
+    session = MediaSession({
+        1: page([(1, '12-22'), (2, '12-21')], next_page=2),
+        2: page([(3, '12-18'), (4, '12-15')], next_page=3),
+        3: page([(5, '12-10')]),
+    })
+    spec = {'key': 'kpanews', 'group': 'industry',
+            'url': 'https://www.kpanews.co.kr/news/articleList.html?view_type=sm',
+            'html_section': 'industry.unclassified'}
+    with connect(tmp_path / 'news.db') as c:
+        setup(c)
+        report = collect_source(c, spec, '2026-12-14', '2026-12-20',
+                                delay=0, session=session)
+    assert report['pages'] == 3
+    assert report['records'] == 2  # 12-18, 12-15만 기간 안
+    assert report['undated'] == 0
+
+
+def test_yakup_num_start_offset_sequence():
+    # 약업신문 num_start: 1페이지 0, 2페이지 16, 3페이지 32 (16씩 증가).
+    from meditip.collect import normalize_start_url
+    base = 'https://www.yakup.com/news/index.html'
+    start = normalize_start_url(base, 'yakup')
+    assert 'num_start=0' in start
+    # 이미 있으면 그대로 둔다.
+    assert normalize_start_url(base + '?num_start=16', 'yakup').endswith('num_start=16')
+    html = ''.join(
+        f'<a href="/news/index.html?num_start={offset}&cat=all">{n}</a>'
+        for n, offset in ((1, 0), (2, 16), (3, 32)))
+    nxt = list_next_url(html, start, {start})
+    assert 'num_start=16' in nxt
+    nxt2 = list_next_url(html, nxt, {start, nxt})
+    assert 'num_start=32' in nxt2
+    # 숫자 링크가 없어도 오프셋을 16씩 올려 직접 요청한다.
+    plain = '<ul><li><a href="/news/index.html?mode=view&nid=1">약업신문 기사 제목</a></li></ul>'
+    assert 'num_start=16' in list_next_url(plain, start, {start})
+    assert 'num_start=32' in list_next_url(plain, nxt, {start, nxt})
