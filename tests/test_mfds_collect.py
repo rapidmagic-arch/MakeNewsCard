@@ -164,3 +164,17 @@ def test_laws_board_onclick_rows_collect_directly(tmp_path):
         assert row['url'] == 'https://www.mfds.go.kr/brd/m_203/view.do?seq=3426'
         assert row['published_at'] == '2026-12-15'
         assert '담당부서' not in row['title']
+
+
+def test_mfds_row_date_column_wins_over_title_date_and_long_row():
+    """Posting date is the row's last column; title dates must not win."""
+    from meditip.collect import parse_public_list
+    filler = '첨부파일 설명 ' * 80  # pushes the date column past 500 chars
+    html = f'''<ul><li>
+      <a href="/brd/m_207/view.do?seq=15223">「의약품 등의 안전에 관한 규칙」 일부개정고시(2026-12-01) 알림</a>
+      <span>담당부서 | 의약품정책과</span><span>조회수 | 123</span>
+      <span>{filler}</span><span>2026-12-18</span></li></ul>'''
+    rows = parse_public_list(html.encode(), 'https://www.mfds.go.kr/brd/m_207/list.do',
+                             'enacted_notices', 'mfds', 'mfds.regulations')
+    assert len(rows) == 1
+    assert rows[0]['published_at'] == '2026-12-18'

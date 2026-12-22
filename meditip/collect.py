@@ -6,7 +6,7 @@ import json
 import re
 import time
 import xml.etree.ElementTree as ET
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse, parse_qs, parse_qsl, urlencode, urlsplit, urlunsplit
 import requests
 from bs4 import BeautifulSoup
@@ -140,57 +140,25 @@ def _linked_title(anchor):
     return None, 'needs_title_review', raw
 
 
-DATETIME_RE=re.compile(r'(?<!\d)(20\d\d)[.\-/](0?[1-9]|1[0-2])[.\-/](0?[1-9]|[12]\d|3[01])\s+\d{1,2}:\d{2}(?::\d{2})?')
-# 약사공론 목록 날짜는 연도 없이 "12-22 19:29" 형태로 표시된다.
-SHORT_DATETIME_RE=re.compile(r'(?<!\d)(0?[1-9]|1[0-2])[-/.](0?[1-9]|[12]\d|3[01])\s+\d{1,2}:\d{2}(?::\d{2})?(?!\d)')
-
-def _short_date(month,day,period):
-    """Attach a year to a year-less MM-DD list date using the period.
-
-    The candidate year (period years +-1) whose date lies closest to the
-    collection period wins, so a December-January period maps December
-    items to the earlier year and January items to the later year, and
-    items just outside the period stay outside instead of being undated.
-    """
-    if not period:return None
-    try:
-        start=date.fromisoformat(period[0]);end=date.fromisoformat(period[1])
-    except (ValueError,TypeError,IndexError):return None
-    best=None
-    for year in range(start.year-1,end.year+2):
-        try:candidate=date(year,int(month),int(day))
-        except ValueError:continue
-        distance=0 if start<=candidate<=end else min(abs((candidate-start).days),abs((candidate-end).days))
-        if best is None or distance<best[0]:best=(distance,candidate)
-    return best[1].isoformat() if best else None
-
-def _listed_date(context,period=None):
+def _listed_date(context,mfds=False):
     """Prefer structured date elements before surrounding-list text.
 
-    Dailypharm list items carry the full excerpt and put the publication
-    datetime (YYYY-MM-DD HH:MM:SS) at the very end, past the first 500
-    characters; excerpt dates mentioned in the body must not win. A
-    trailing datetime in the item text is therefore checked before the
-    plain date scan.
+    MFDS board rows end with the posting-date column, after the title,
+    department, view count and attachment names.  A full date inside the
+    title (e.g. a notice citing 2026-12-15) or a long row pushing the
+    date column past a fixed text window must not win over that column,
+    so MFDS rows take the last full date in the whole row.
     """
     for el in context.select('time[datetime],[datetime],[class*="date"],[class*="time"]')[:12]:
         value=el.get('datetime') or el.get('data-date') or el.get_text(' ',strip=True)
         found=norm_date(str(value))
         if found:return found,'structured_list_date'
-        short=SHORT_DATETIME_RE.search(str(value))
-        if short:
-            found=_short_date(short.group(1),short.group(2),period)
-            if found:return found,'structured_short_list_date'
     text=context.get_text(' ',strip=True)
-    stamps=DATETIME_RE.findall(text)
-    if stamps:
-        year,month,day=stamps[-1]
-        try:return datetime(int(year),int(month),int(day)).date().isoformat(),'list_datetime'
-        except ValueError:pass
-    short_stamps=SHORT_DATETIME_RE.findall(text)
-    if short_stamps:
-        found=_short_date(short_stamps[-1][0],short_stamps[-1][1],period)
-        if found:return found,'short_list_datetime'
+    if mfds:
+        dates=[norm_date(m.group(1)) for m in DATE_RE.finditer(text)]
+        dates=[d for d in dates if d]
+        if dates:return dates[-1],'mfds_row_date_column'
+        return None,'unknown'
     result=norm_date(text[:500])
     return result,'list_context' if result else 'unknown'
 
@@ -242,18 +210,9 @@ def _page_param(query):
     return None,None
 
 
-YAKUP_PAGE_SIZE=16  # 약업신문 num_start: 1페이지 0, 2페이지 16, 3페이지 32
-
-def _num_start(query):
-    for k,v in parse_qsl(query,keep_blank_values=True):
-        if k=='num_start' and v.isdecimal():return int(v)
-    return None
-
 def _list_current_page(soup,current_url):
     _,page_no=_page_param(urlsplit(current_url).query)
     if page_no is not None:return page_no
-    offset=_num_start(urlsplit(current_url).query)
-    if offset is not None:return offset//YAKUP_PAGE_SIZE+1
     for el in soup.select('a.on,a.active,a.current,span.on,span.active,span.current,strong.on'):
         label=' '.join(el.get_text(' ',strip=True).split())
         if label.isdecimal():return int(label)
@@ -324,15 +283,12 @@ def list_next_url(content,current_url,seen_urls,page_fallback=False):
         elif label in ('다음','다음페이지','>','›','»','Next','next'):target=None
         else:continue
         href=urljoin(current_url,a['href']);u=urlsplit(href)
-        if ARTICLE_RE.search(href):continue  # 순위 숫자 등 기사 링크는 페이지 이동이 아니다
         here=urlsplit(current_url)
         if u.scheme=='https' and u.hostname==here.hostname and u.path==here.path:
             # href의 page 값이 실제 페이지 번호다. 메디칼타임즈는 0부터
             # 시작해 표시 라벨 1이 page=0, 라벨 2가 page=1이다.
             _,href_page=_page_param(u.query)
             if href_page is not None:target=href_page
-            href_offset=_num_start(u.query)
-            if href_offset is not None:target=href_offset//YAKUP_PAGE_SIZE+1
             if target is not None and target<=current:continue
             merged=dict(parse_qsl(here.query,keep_blank_values=True))
             merged.update(dict(parse_qsl(u.query,keep_blank_values=True)))
@@ -376,15 +332,6 @@ def list_next_url(content,current_url,seen_urls,page_fallback=False):
             base=urlsplit(current_url)
             url=urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
         return url if url not in seen_urls and url!=current_url else None
-    offset=_num_start(urlsplit(current_url).query)
-    if offset is not None:
-        # 약업신문: 숫자 링크를 못 찾아도 num_start를 16씩 올려 직접 요청한다.
-        query=dict(parse_qsl(urlsplit(current_url).query,keep_blank_values=True))
-        query['num_start']=str(offset+YAKUP_PAGE_SIZE)
-        base=urlsplit(current_url)
-        url=urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
-        if url not in seen_urls and url!=current_url:
-            return url
     if page_fallback:
         # page 파라미터 수집원인데 숫자·다음·더보기 링크를 찾지 못한 경우:
         # 현재 주소의 파라미터를 유지한 채 page만 올려 직접 요청한다.
@@ -474,7 +421,7 @@ def _mfds_click_rows(soup,base,source_key,section,existing):
         title,verification,raw=_linked_title(title_el)
         if not title:continue
         surrounding=el.find_parent('tr') or el.find_parent('li') or el
-        date,date_method=_listed_date(surrounding)
+        date,date_method=_listed_date(surrounding,mfds=True)
         out.append({'source_key':source_key,'source_group':'mfds','section':section,
                     'source_id':seq,'url':href,'title':title,'published_at':date,
                     'verification':verification,'relevance':'review_needed',
@@ -483,7 +430,7 @@ def _mfds_click_rows(soup,base,source_key,section,existing):
     return out
 
 
-def parse_public_list(content,base,source_key,source_group,section,period=None):
+def parse_public_list(content,base,source_key,source_group,section):
     if source_key=='medicaltimes':
         return parse_medicaltimes_list(content,base,section)
     soup=BeautifulSoup(content,'html.parser');out={}
@@ -493,7 +440,7 @@ def parse_public_list(content,base,source_key,source_group,section,period=None):
         title, verification, raw_link_text = _linked_title(a)
         if not title:continue
         surrounding=a.find_parent('tr') or a.find_parent('li') or a.find_parent('article') or a.parent
-        date,date_method=_listed_date(surrounding,period)
+        date,date_method=_listed_date(surrounding,mfds=source_group=='mfds')
         query=parse_qs(p.query)
         sid=(query.get('seq') or query.get('idxno') or query.get('ID') or query.get('nid') or [None])[0]
         previous=out.get(href)
@@ -599,16 +546,10 @@ def normalize_start_url(url,key=None):
     저장된 주소가 page=1이면 첫 페이지를 건너뛰므로 시작 페이지를
     0으로 맞춘다. 다른 수집원의 주소는 그대로 둔다.
     """
-    base=urlsplit(url)
-    query=dict(parse_qsl(base.query,keep_blank_values=True))
-    if key=='yakup':
-        # 약업신문 1페이지는 num_start=0이다. 없으면 0부터 시작한다.
-        if 'num_start' not in query:
-            query['num_start']='0'
-            return urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
-        return url
     if key!='medicaltimes':
         return url
+    base=urlsplit(url)
+    query=dict(parse_qsl(base.query,keep_blank_values=True))
     name,_=_page_param(base.query)
     query[name or 'page']='0'
     return urlunsplit((base.scheme,base.netloc,base.path,urlencode(query),''))
@@ -655,7 +596,7 @@ def collect_source(con,spec,start,end,mode='board',max_records=MAX_RECORDS_PER_S
                 if url in seen_urls:break
                 seen_urls.add(url)
                 r=get(session,url,domain);pages+=1
-                rows=parse_public_list(r.content,r.url,key,grp,spec.get('html_section','industry.unclassified'),period=(start,end))
+                rows=parse_public_list(r.content,r.url,key,grp,spec.get('html_section','industry.unclassified'))
                 if not rows:
                     if page==1 and grp=='mfds' and mfds_rss_ids(spec):
                         # 게시판 직접 수집이 실패한 경우에만 공식 RSS로 대체한다.
