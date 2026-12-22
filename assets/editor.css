@@ -295,7 +295,7 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 .app-main .form-grid .span-full{grid-column:1/-1}
 .app-main .brand-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 .app-main .brand-assets{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:20px;align-items:start}
-.app-main input:not([type]),.app-main input:is([type=text],[type=search],[type=number],[type=date],[type=email],[type=tel],[type=url]),.app-main select,.app-main textarea{
+.app-main input:not([type]),.app-main input:is([type=text],[type=search],[type=number],[type=date],[type=email],[type=tel],[type=url],[type=password]),.app-main select,.app-main textarea{
  box-sizing:border-box;min-width:0;max-width:100%;min-height:var(--ui-control-height);padding:9px 12px;
  border:1px solid var(--ui-line);border-radius:var(--ui-radius);background:var(--ui-surface);color:var(--ui-ink);
  font:400 14px/1.45 'Segoe UI','Malgun Gothic',system-ui,sans-serif;
