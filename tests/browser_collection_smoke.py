@@ -39,7 +39,11 @@ window.fetch = async function(path, opts){
  if (!opts) {
    if (path==='/api/edition') data=window.__seed;
    else if(path==='/api/sources') data={sources:window.__sources};
-   else if(path==='/api/collection') data=window.__job;
+   else if(path==='/api/collection') {
+     // 실제 서버처럼 실행 중 → 완료를 거쳐야 완료 시점의 최종 결과 갱신이 일어난다.
+     if(window.__pendingFinished){window.__job=window.__pendingFinished;window.__pendingFinished=null;}
+     data=window.__job;
+   }
    else if(path==='/api/editions') data={active:'smoke',editions:[window.__seed.edition]};
    else if(path==='/api/ai/job') data={state:'idle'};
    else if(path==='/api/settings') data={sources:[],industry_section_keywords:{},ai_api_available:false};
@@ -52,8 +56,9 @@ window.fetch = async function(path, opts){
    } else if(path==='/api/target')window.__seed.edition.top_target=body.count;
    else if(path==='/api/collect') {
      window.__collectCalls++;
-     window.__job={state:'finished',processed:body.sources.length,total:body.sources.length,
+     window.__pendingFinished={state:'finished',processed:body.sources.length,total:body.sources.length,
        results:body.sources.map(k=>({source:k,status:'partial',records:2,pages:1,issues:['offline mock']}))};
+     window.__job={state:'running',processed:0,total:body.sources.length,results:[]};
      window.__seed.runs=body.sources.map(k=>({source_key:k,status:'partial',records_seen:2,
        finished_at:'2026-11-22T00:00:00+00:00',
        detail:JSON.stringify({save_counts:{new:2,unchanged:0,changed:0},issues:[]})}));

@@ -136,8 +136,9 @@ with tempfile.TemporaryDirectory() as tmp:
         page.locator('[data-drop-input="approvalFile"]').evaluate("""zone=>{const data=new DataTransfer();data.items.add(new File(['품목명,업체명,허가일자\\nBrowser-Drug,Maker,2026-11-20\\n'],'approval.csv',{type:'text/csv'}));zone.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}))}""")
         expect(page.locator('[data-drop-input="approvalFile"] .drop-filename')).to_contain_text('approval.csv')
         page.locator('#importApproval').click()
-        expect(page.locator('#approvalStatus')).to_contain_text('등록 1건')
-        expect(page.locator('#approvalStatus')).to_contain_text('원본 보관 완료')
+        # 상태 메시지 제거: 등록 완료 문구는 표시하지 않고, 파일 선택이 비워지는 것으로 완료를 확인한다.
+        expect(page.locator('[data-drop-input="approvalFile"] .drop-filename')).not_to_contain_text('approval.csv')
+        expect(page.locator('#approvalStatus')).to_have_text('')
         stored=list((Path(tmp)/'files'/'imports').rglob('approval-*.csv'))
         assert len(stored)==1 and b'Browser-Drug' in stored[0].read_bytes()
         page.locator('[data-source]').evaluate_all('els=>els.forEach(e=>{e.checked=false})')
