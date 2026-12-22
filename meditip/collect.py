@@ -140,13 +140,28 @@ def _linked_title(anchor):
     return None, 'needs_title_review', raw
 
 
+DATETIME_RE=re.compile(r'(?<!\d)(20\d\d)[.\-/](0?[1-9]|1[0-2])[.\-/](0?[1-9]|[12]\d|3[01])\s+\d{1,2}:\d{2}(?::\d{2})?')
+
 def _listed_date(context):
-    """Prefer structured date elements before surrounding-list text."""
+    """Prefer structured date elements before surrounding-list text.
+
+    Dailypharm list items carry the full excerpt and put the publication
+    datetime (YYYY-MM-DD HH:MM:SS) at the very end, past the first 500
+    characters; excerpt dates mentioned in the body must not win. A
+    trailing datetime in the item text is therefore checked before the
+    plain date scan.
+    """
     for el in context.select('time[datetime],[datetime],[class*="date"],[class*="time"]')[:12]:
         value=el.get('datetime') or el.get('data-date') or el.get_text(' ',strip=True)
         found=norm_date(str(value))
         if found:return found,'structured_list_date'
-    result=norm_date(context.get_text(' ',strip=True)[:500])
+    text=context.get_text(' ',strip=True)
+    stamps=DATETIME_RE.findall(text)
+    if stamps:
+        year,month,day=stamps[-1]
+        try:return datetime(int(year),int(month),int(day)).date().isoformat(),'list_datetime'
+        except ValueError:pass
+    result=norm_date(text[:500])
     return result,'list_context' if result else 'unknown'
 
 
@@ -270,6 +285,7 @@ def list_next_url(content,current_url,seen_urls,page_fallback=False):
         elif label in ('다음','다음페이지','>','›','»','Next','next'):target=None
         else:continue
         href=urljoin(current_url,a['href']);u=urlsplit(href)
+        if ARTICLE_RE.search(href):continue  # 순위 숫자 등 기사 링크는 페이지 이동이 아니다
         here=urlsplit(current_url)
         if u.scheme=='https' and u.hostname==here.hostname and u.path==here.path:
             # href의 page 값이 실제 페이지 번호다. 메디칼타임즈는 0부터

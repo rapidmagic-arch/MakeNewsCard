@@ -1,7 +1,7 @@
 """Period paging with a per-source record cap (default 60, adjustable)."""
 from urllib.parse import parse_qs, urlparse
 
-from meditip.collect import collect_source, list_next_url, source_specs
+from meditip.collect import collect_source, list_next_url, parse_public_list, source_specs
 from meditip.db import connect, setup
 
 
@@ -174,3 +174,25 @@ def test_medisobiza_pages_until_period_start_without_pagination_links(tmp_path):
                                 delay=0, session=session)
     assert report['pages'] == 4
     assert report['records'] == 40  # 12-20 20건 + 12-14 20건
+
+
+def test_dailypharm_trailing_datetime_wins_over_excerpt_dates():
+    # 데일리팜 목록 항목: 제목+긴 요약 뒤에 발행 일시가 붙는다. 요약 속
+    # 날짜가 아니라 말미 일시를 발행일로 읽어야 기간 판정이 맞는다.
+    excerpt = '2026년 11월 9일 발표된 자료를 인용한 긴 요약 문장입니다. ' * 30
+    html = ('<ul><li><a href="/user/news/12345">데일리팜 테스트 기사 제목'
+            f'{excerpt} 2026-12-18 10:29:57 김지은 기자</a></li>'
+            '<li><a href="/user/news/12346">기간 밖 데일리팜 기사 제목'
+            f'{excerpt} 2026-12-10 08:56:17 이혜경 기자</a></li></ul>')
+    rows = parse_public_list(html, 'https://www.dailypharm.com/user/news',
+                             'dailypharm', 'industry', 'industry.unclassified')
+    by_url = {r['url']: r['published_at'] for r in rows}
+    assert by_url['https://www.dailypharm.com/user/news/12345'] == '2026-12-18'
+    assert by_url['https://www.dailypharm.com/user/news/12346'] == '2026-12-10'
+
+
+def test_list_next_url_ignores_rank_number_article_links():
+    # 데일리팜 사이드바 순위 숫자(기사 링크)를 페이지 번호로 읽으면 안 된다.
+    html = ''.join(f'<a href="/user/news/{900 + n}">{n}</a>' for n in range(1, 11))
+    base = 'https://www.dailypharm.com/user/news'
+    assert list_next_url(html, base, {base}) is None
