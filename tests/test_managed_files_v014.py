@@ -6,7 +6,7 @@ from meditip.db import connect,setup
 from meditip.branding import save_branding,get_branding,default_banner
 
 ROOT=Path(__file__).resolve().parents[1]
-TEMPLATE=ROOT/'templates/892_slots_original.html'
+TEMPLATE=ROOT/'meditip/preview/templates/892_slots_original.html'
 
 def test_portable_directories_and_byte_identity(tmp_path):
     db=tmp_path/'data'/'newsletter.db'

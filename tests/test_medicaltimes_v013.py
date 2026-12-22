@@ -11,7 +11,7 @@ from meditip.workflow import confirm,confirmed_html
 from meditip.render import render
 
 ROOT=Path(__file__).resolve().parents[1]
-TEMPLATE=ROOT/'templates/892_slots_original.html'
+TEMPLATE=ROOT/'meditip/preview/templates/892_slots_original.html'
 BASE='https://www.medicaltimes.com/Main/News/List.html'
 URL='https://www.medicaltimes.com/Main/News/NewsView.html?ID=1172075'
 TITLE='노을 메디카서 해외 공급 논의…유통망 확대 추진'

@@ -37,7 +37,7 @@ def test_start_urls_are_list_addresses_not_homepages():
     assert by_key['medicaltimes']['url'] == (
         'https://www.medicaltimes.com/Main/News/List.html?page=0&MainCate=&SubCate='
         '&News_Level=&SectionTop=&ReporterID=&TargetDate=&keyword=')
-    editor_js = (ROOT / 'assets' / 'editor.js').read_text(encoding='utf8')
+    editor_js = (ROOT / 'meditip' / 'ui' / 'assets' / 'editor.js').read_text(encoding='utf8')
     assert "'load_more_page':'더보기 data-page'" in editor_js
     assert '더보기 → page 증가' not in editor_js
     assert all(s['pagination'] == 'server_period_page'

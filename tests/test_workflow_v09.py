@@ -7,7 +7,7 @@ from meditip.edition import prepare, set_top_order, update_decision
 from meditip.render import render, top_output_rows
 from meditip.workflow import confirm, confirmed_html
 
-TEMPLATE=Path(__file__).resolve().parents[1]/'templates'/'892_slots_original.html'
+TEMPLATE=Path(__file__).resolve().parents[1]/'meditip'/'preview'/'templates'/'892_slots_original.html'
 
 @pytest.mark.parametrize('template_id',['classic','outlook_cards'])
 def test_top_output_limit(tmp_path,template_id):

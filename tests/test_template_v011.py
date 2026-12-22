@@ -14,7 +14,7 @@ from meditip.render import render
 from meditip.workflow import confirm, confirmed_html
 
 ROOT=Path(__file__).resolve().parents[1]
-TEMPLATE=ROOT/'templates/892_slots_original.html'
+TEMPLATE=ROOT/'meditip/preview/templates/892_slots_original.html'
 
 def seed(con):
     setup(con)

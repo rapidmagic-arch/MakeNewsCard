@@ -5,7 +5,7 @@ import pytest
 from meditip.db import connect,setup,save_item,ensure_edition,edition_rows,log_run
 from meditip.edition import prepare,update_decision,import_ai,bulk_industry,set_top_order
 from meditip.render import render
-TEMPLATE=Path(__file__).resolve().parents[1]/'templates'/'892_slots_original.html'
+TEMPLATE=Path(__file__).resolve().parents[1]/'meditip'/'preview'/'templates'/'892_slots_original.html'
 
 def db(tmp_path):
  c=connect(tmp_path/'regress.db');setup(c)

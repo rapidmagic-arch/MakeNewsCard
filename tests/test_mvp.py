@@ -40,7 +40,7 @@ def test_top_is_independent_of_mandatory(testdb):
 def test_top_variable_more_than_four(testdb):
     ids=[x['id'] for x in edition_rows(testdb,'test')]
     set_top_order(testdb,'test',ids[:6])
-    html=render(testdb,'test',ROOT/'templates'/'892_slots_original.html')
+    html=render(testdb,'test',ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html')
     soup=BeautifulSoup(html,'html.parser')
     assert len(soup.select('[data-record-id]'))>=7
     assert sum(x['top_selected'] for x in edition_rows(testdb,'test'))==6
@@ -62,12 +62,12 @@ def test_ai_cannot_overwrite_human_override(testdb):
     x=[x for x in edition_rows(testdb,'test') if x['id']==r['id']][0]
     assert x['summary_override']=='사용자 편집 요약'
     assert x['ai_summary']=='AI 제안'
-    assert '사용자 편집 요약' in render(testdb,'test',ROOT/'templates'/'892_slots_original.html')
+    assert '사용자 편집 요약' in render(testdb,'test',ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html')
 
 def test_escaping_untrusted_text(testdb):
     r=edition_rows(testdb,'test')[0]
     set_top_order(testdb,'test',[r['id']]);update_decision(testdb,'test',r['id'],{'title_override':'<script>bad()</script>', 'summary_override':'<img src=x onerror=alert(1)>'})
-    html=render(testdb,'test',ROOT/'templates'/'892_slots_original.html')
+    html=render(testdb,'test',ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html')
     assert '&lt;script&gt;bad()&lt;/script&gt;' in html
     assert '<script>bad()</script>' not in html
     assert 'onerror=alert(1)&gt;' in html
@@ -102,7 +102,7 @@ def test_clinical_csv_import_and_table(tmp_path,testdb):
     f.write_text('의뢰자,제품명,임상시험제목,임상시험 단계,승인일,승인유형\n샘플의뢰자,샘플제제,시험 샘플 제목,3상,2026-11-18,변경승인\n',encoding='utf-8-sig')
     assert import_approval_csv(testdb,f,'clinical')['imported']==1
     prepare(testdb,'test')
-    html=render(testdb,'test',ROOT/'templates'/'892_slots_original.html')
+    html=render(testdb,'test',ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html')
     assert '시험 샘플 제목' in html and '샘플의뢰자' not in html # 승인·허가는 상세 표가 아니라 제목 링크 리스트로 출력
     assert '데이터 수집 연동 전' not in html
 
@@ -120,7 +120,7 @@ def test_mfds_same_post_two_urls_renders_once_without_data_loss(testdb):
     rows=[r for r in edition_rows(testdb,'test') if r['title']==title]
     assert len(rows)==2  # original evidence and decisions are retained
     set_top_order(testdb,'test',[x['id'] for x in rows])
-    html=render(testdb,'test',ROOT/'templates'/'892_slots_original.html')
+    html=render(testdb,'test',ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html')
     soup=BeautifulSoup(html,'html.parser')
     assert len(soup.find_all('a',string=title))==1  # 섹션 간 중복 제거: TOP에만 한 번 출력
     assert len(testdb.execute('SELECT id FROM items WHERE title=?',(title,)).fetchall())==2
@@ -135,10 +135,10 @@ def test_industry_candidates_only_render_after_human_inclusion(testdb):
     prepare(testdb,'test')
     rows=[r for r in edition_rows(testdb,'test') if r['title']==source['title']]
     assert len(rows)==1 and not rows[0]['include_detail']
-    html=render(testdb,'test',ROOT/'templates'/'892_slots_original.html')
+    html=render(testdb,'test',ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html')
     assert '언론기사 후보' not in html and source['title'] not in html
     update_decision(testdb,'test',rows[0]['id'],{'include_detail':True})
-    html=render(testdb,'test',ROOT/'templates'/'892_slots_original.html')
+    html=render(testdb,'test',ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html')
     assert source['title'] in html
     assert '미분류 · 담당자 검토 필요' in html
 

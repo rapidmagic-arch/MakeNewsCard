@@ -40,7 +40,7 @@ def test_library_pagination_search_confirmation_and_immutable_html(tmp_path):
                        'published_at':'2026-11-04'})
         con.commit()
         prepare(con,'issue-00')
-        confirm(con,'issue-00',ROOT/'templates'/'892_slots_original.html','편집자','893')
+        confirm(con,'issue-00',ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html','편집자','893')
         html=archived_html(con,'issue-00')
         assert html and '제약 동향' in html
         assert archived_html(con,'draft') is None
