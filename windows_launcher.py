@@ -7,9 +7,9 @@ import time
 from pathlib import Path
 import urllib.request
 import webbrowser
-from meditip.app_config import load_project_env
-from meditip.db import connect,setup,ensure_edition
-from meditip.server import serve
+from meditip.core.app_config import load_project_env
+from meditip.core.db import connect,setup,ensure_edition
+from meditip.core.server import serve
 
 ROOT=Path(__file__).resolve().parent
 

@@ -1,8 +1,4 @@
-"""Local-only configuration loading. No API secrets are exposed to the web UI."""
-from pathlib import Path
-from dotenv import load_dotenv
-
-
-def load_project_env(root):
-    """Load project .env without overriding already-set environment variables."""
-    return load_dotenv(dotenv_path=Path(root).resolve() / '.env', override=False)
+"""호환 경로: 실제 모듈은 meditip.core.app_config이다. 기존 import 경로를 유지한다."""
+import sys as _sys
+from meditip.core import app_config as _real
+_sys.modules[__name__] = _real
