@@ -48,10 +48,10 @@ function sourceInput(key,field,label,value,attrs=''){
 }
 function sourceSelect(key,field,value){
  const id='source-'+key+'-'+field;
- return '<div class="source-field"><div class="source-label-row"><label for="'+esc(id)+'">'+esc(uiText(sourceFieldLabels[field]))+'</label>'+
- '<button type="button" class="source-help-btn" data-source-help="'+esc(field)+'" data-source-key="'+esc(key)+'" aria-label="'+esc(uiText(sourceFieldLabels[field])+' '+uiText("UI_SOURCE_HELP"))+'">?</button></div>'+
+ return '<div class="source-field"><label for="'+esc(id)+'">'+esc(uiText(sourceFieldLabels[field]))+'</label><div class="source-select-row">'+
  '<select id="'+esc(id)+'" data-source-key="'+esc(key)+'" data-source-field="'+esc(field)+'"'+sourceDisabled()+'>'+
- sourceOptions[field].map(([v,label])=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(uiText(label))+'</option>').join('')+'</select></div>';
+ sourceOptions[field].map(([v,label])=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(uiText(label))+'</option>').join('')+'</select>'+
+ '<button type="button" class="help-btn" data-source-help="'+esc(field)+'" data-source-key="'+esc(key)+'" aria-label="'+esc(uiText(sourceFieldLabels[field])+' '+uiText("UI_SOURCE_HELP"))+'" aria-haspopup="dialog" aria-controls="sourceStrategyHelp">?</button></div></div>';
 }
 function sourceExtra(s){
  const key=s.key;let html='';
@@ -75,20 +75,21 @@ function sourceAdvancedFields(s){
   '<div class="source-extra-grid">'+
   sourceInput(key,'list_selector','UI_SOURCE_LIST_SELECTOR',s.list_selector??'','type="text" maxlength="200" placeholder=".news-list li"')+
   sourceInput(key,'link_selector','UI_SOURCE_LINK_SELECTOR',s.link_selector??'','type="text" maxlength="200" placeholder="h2 a"')+
+  '</div><div class="source-extra-grid source-timing-grid">'+
   sourceInput(key,'read_timeout','UI_SOURCE_READ_TIMEOUT',s.read_timeout??15,'type="number" min="5" max="120" step="1" placeholder="15"')+
   sourceInput(key,'first_page_timeout','UI_SOURCE_FIRST_TIMEOUT',s.first_page_timeout??15,'type="number" min="5" max="120" step="1" placeholder="40"')+
   sourceInput(key,'page_delay','UI_SOURCE_DELAY',s.page_delay??0.3,'type="number" min="0.3" max="30" step="0.1" placeholder="0.3"')+
   '</div><p class="hint">'+esc(uiText("UI_SOURCE_ADVANCED_HINT"))+'</p></div></details>';
 }
 function sourceStrategies(s){
- return '<div class="source-strategy-grid">'+Object.keys(sourceOptions).map(k=>sourceSelect(s.key,k,s[k])).join('')+'</div>'+sourceExtra(s)+sourceAdvancedFields(s);
+ return '<div class="source-strategy-grid source-strategy-options">'+Object.keys(sourceOptions).map(k=>sourceSelect(s.key,k,s[k])).join('')+'</div>'+sourceExtra(s)+sourceAdvancedFields(s);
 }
 function sourceCard(row){
  const s=sourceValue(row.key);const key=s.key, label=esc(row.label||row.key);
  const summary=Object.keys(sourceOptions).map(k=>'<span>'+esc(sourceOptionLabel(k,s[k]))+'</span>').join('');
  return '<details class="source-card" data-source-card="'+esc(key)+'"'+(sourceOpened.has(key)?' open':'')+'><summary><span class="source-name">'+label+'</span><span class="source-group">'+esc(uiText(row.group==='mfds'?'UI_COLLECT_011':'UI_COLLECT_012'))+'</span><span class="source-strategy-summary">'+summary+'</span></summary>'+
  '<div class="source-detail"><div class="source-url-field">'+sourceInput(key,'url','UI_SOURCE_URL',s.url,'type="url" data-source-url="'+esc(key)+'"')+'</div>'+sourceStrategies(s)+
- '<div class="source-row-actions"><button type="button" data-source-delete="'+esc(key)+'"'+sourceDisabled()+'>'+esc(uiText("UI_LABEL_EXTRA_020"))+'</button><span></span><button class="primary" type="button" data-source-save="'+esc(key)+'"'+sourceDisabled()+'>'+esc(uiText("UI_LABEL_EXTRA_018"))+'</button></div></div></details>';
+ '<div class="source-row-actions"><button type="button" data-source-delete="'+esc(key)+'"'+sourceDisabled()+'>'+esc(uiText("UI_LABEL_EXTRA_020"))+'</button><button class="primary" type="button" data-source-save="'+esc(key)+'"'+sourceDisabled()+'>'+esc(uiText("UI_LABEL_EXTRA_018"))+'</button></div></div></details>';
 }
 function sourceNewCard(){
  const s=sourceValue(NEW_SOURCE);
@@ -96,7 +97,7 @@ function sourceNewCard(){
  '<div class="source-field"><label for="newSourceGroup">'+esc(uiText("UI_SETTINGS_045"))+'</label><select id="newSourceGroup" data-source-key="'+NEW_SOURCE+'" data-source-field="group"'+sourceDisabled()+'><option value="industry"'+(s.group==='industry'?' selected':'')+'>'+esc(uiText("UI_COLLECT_012"))+'</option><option value="mfds"'+(s.group==='mfds'?' selected':'')+'>'+esc(uiText("UI_COLLECT_011"))+'</option></select></div>'+
  sourceInput(NEW_SOURCE,'label','UI_SOURCE_SITE_NAME',s.label,'type="text" maxlength="60" placeholder="'+esc(uiText("UI_SOURCE_SAMPLE_NAME"))+'"')+
  sourceInput(NEW_SOURCE,'url','UI_SOURCE_URL',s.url,'type="url" placeholder="https://example.org/news?page=1"')+'</div>'+
- sourceStrategies(s)+'<div class="source-row-actions"><span></span><button type="button" class="primary" id="addSource"'+sourceDisabled()+'>'+esc(uiText("UI_SETTINGS_047"))+'</button></div></div></details>';
+ sourceStrategies(s)+'<div class="source-row-actions"><button type="button" class="primary" id="addSource"'+sourceDisabled()+'>'+esc(uiText("UI_SETTINGS_047"))+'</button></div></div></details>';
 }
 function rememberSourceOpen(){
  const root=$('settingSources');if(!root)return;

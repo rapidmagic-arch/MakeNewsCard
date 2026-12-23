@@ -23,6 +23,17 @@ with tempfile.TemporaryDirectory() as home, launch(Path(home)) as request, sync_
     expect(yakup.locator('[data-source-field="pagination"]')).to_have_value("offset_num_start")
     expect(yakup.locator('[data-source-field="offset_step"]')).to_have_value("16")
     expect(yakup.locator('[data-source-sequence]')).to_contain_text("0 → 16 → 32 → 48")
+    # Match the collection progress help icon and keep it beside each compact select.
+    reference = page.locator("#collectionHelpBtn")
+    ref_style = reference.evaluate("el=>({width:getComputedStyle(el).width,height:getComputedStyle(el).height,radius:getComputedStyle(el).borderRadius})")
+    for field in ("parse", "pagination", "date_strategy"):
+        select = yakup.locator(f'[data-source-field="{field}"]')
+        help_btn = yakup.locator(f'[data-source-help="{field}"]')
+        combo_box, help_box = select.bounding_box(), help_btn.bounding_box()
+        assert combo_box["width"] <= 240, (field, combo_box)
+        assert abs((combo_box["y"]+combo_box["height"]/2)-(help_box["y"]+help_box["height"]/2)) <= 2
+        assert 0 <= help_box["x"]-(combo_box["x"]+combo_box["width"]) <= 12
+        assert help_btn.evaluate("el=>({width:getComputedStyle(el).width,height:getComputedStyle(el).height,radius:getComputedStyle(el).borderRadius})") == ref_style
     yakup.locator('[data-source-help="pagination"]').click()
     expect(page.locator("#sourceStrategyHelp")).to_be_visible()
     expect(page.locator("#sourceStrategyHelpList .selected")).to_contain_text("오프셋")
@@ -39,6 +50,17 @@ with tempfile.TemporaryDirectory() as home, launch(Path(home)) as request, sync_
     expect(page.locator("#sourcePinDialog")).not_to_be_visible()
     yakup.locator(".source-advanced summary").click()
     expect(yakup.locator('[data-source-field="read_timeout"]')).to_have_value("15")
+    timing_boxes = [yakup.locator(f'[data-source-field="{field}"]').bounding_box()
+                    for field in ("read_timeout", "first_page_timeout", "page_delay")]
+    assert max(box["y"] for box in timing_boxes)-min(box["y"] for box in timing_boxes) <= 2
+    assert timing_boxes[0]["x"] < timing_boxes[1]["x"] < timing_boxes[2]["x"]
+    delete_box = yakup.locator("[data-source-delete]").bounding_box()
+    save_box = yakup.locator("[data-source-save]").bounding_box()
+    actions_box = yakup.locator(".source-row-actions").bounding_box()
+    assert abs(delete_box["y"]-save_box["y"]) <= 2
+    assert abs(save_box["x"]+save_box["width"]-(actions_box["x"]+actions_box["width"])) <= 2
+    assert 0 <= save_box["x"]-(delete_box["x"]+delete_box["width"]) <= 12
+
     yakup.locator('[data-source-field="offset_step"]').fill("24")
     yakup.locator('[data-source-field="page_delay"]').fill("0.5")
     expect(yakup.locator('[data-source-sequence]')).to_contain_text("0 → 24 → 48 → 72")
