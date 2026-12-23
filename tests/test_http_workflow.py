@@ -7,9 +7,9 @@ import threading
 import time
 from pathlib import Path
 
-from meditip.db import connect, setup, ensure_edition, save_item
-from meditip.edition import prepare
-import meditip.server as server
+from meditip.core.db import connect, setup, ensure_edition, save_item
+from meditip.review.editorial_review import prepare
+import meditip.core.server as server
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -26,7 +26,7 @@ def test_live_http_workflow(tmp_path,monkeypatch):
         con.commit();prepare(con,'week')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    threading.Thread(target=server.serve,args=(path,ROOT/'templates/892_slots_original.html',ROOT/'editor.html','week',port),daemon=True).start()
+    threading.Thread(target=server.serve,args=(path,ROOT/'meditip/preview/templates/892_slots_original.html',ROOT/'meditip'/'ui'/'editor.html','week',port),daemon=True).start()
 
     def request(method,url,obj=None,token=None):
         conn=http.client.HTTPConnection('127.0.0.1',port,timeout=4)
@@ -75,7 +75,7 @@ def test_live_http_workflow(tmp_path,monkeypatch):
     status,final=request('GET','/export/html')
     assert status==200 and '[검토용]' not in final and '확인된 수록 자료 없음' not in final
     assert request('GET','/export/snapshot')[0]==200
-    assert request('POST','/api/collect',{'sources':['press'],'start':'2026-11-16','end':'2026-11-22','method':'board','max_pages':1},token)[0]==400
+    assert request('POST','/api/collect',{'sources':['press'],'start':'2026-11-16','end':'2026-11-22','method':'board','max_records':60},token)[0]==400
     # New issue can coexist with same source week and does not inherit confirmation.
     status,new=request('POST','/api/edition/new',{'start':'2026-11-16','end':'2026-11-22',
         'edition_id':'special-2026','title':'특별호'},token)

@@ -2,10 +2,11 @@
 from pathlib import Path
 from bs4 import BeautifulSoup
 import pytest
-from meditip.db import connect,setup,save_item,ensure_edition,edition_rows,log_run
-from meditip.edition import prepare,update_decision,import_ai,bulk_industry,set_top_order
-from meditip.render import render
-TEMPLATE=Path(__file__).resolve().parents[1]/'templates'/'892_slots_original.html'
+from meditip.core.db import connect,setup,save_item,ensure_edition,edition_rows,log_run
+from meditip.review.editorial_review import prepare, import_ai, bulk_industry
+from meditip.edit.decisions import update_decision, set_top_order
+from meditip.preview.rendering import render
+TEMPLATE=Path(__file__).resolve().parents[1]/'meditip'/'preview'/'templates'/'892_slots_original.html'
 
 def db(tmp_path):
  c=connect(tmp_path/'regress.db');setup(c)
@@ -62,7 +63,7 @@ def test_mfds_cross_section_duplicate_only_one_link(tmp_path):
 def test_preview_excludes_operator_text(tmp_path):
  with db(tmp_path) as c:
   item(c);c.commit();prepare(c,'w1')
-  assert '언론기사 후보 1건이 있지만' in render(c,'w1',TEMPLATE)
+  assert '언론기사 후보' not in render(c,'w1',TEMPLATE)
   h=render(c,'w1',TEMPLATE,preview=True)
   assert '언론기사 후보 1건이 있지만' not in h and '확인된 수록 자료 없음' not in h
   assert '[미확정 미리보기]' in h
@@ -73,7 +74,7 @@ def test_fresh_undated_record_attached_only_to_current_edition(tmp_path):
   assert prepare(c,'w2')==0
   assert edition_rows(c,'w1')[0]['published_at'] is None
 def test_ai_import_hash_and_edition_checked(tmp_path):
- from meditip.ai_review import review_payload
+ from meditip.review.ai_review import review_payload
  with db(tmp_path) as c:
   iid=item(c);c.commit();prepare(c,'w1')
   base=review_payload(c,'w1',[iid])

@@ -3,16 +3,16 @@ from pathlib import Path
 from urllib.parse import urlsplit,parse_qs
 from bs4 import BeautifulSoup
 import pytest
-from meditip.source_links import resolve_source_link,approval_search_url
-from meditip.approval_live import parse_approval_page
-from meditip.db import connect,setup,ensure_edition,edition_rows
-from meditip.collect import import_approval_bytes
-from meditip.edition import prepare
-from meditip.render import render
-from meditip.workflow import confirm,confirmed_html
+from meditip.collect.source_links import resolve_source_link,approval_search_url
+from meditip.collect.adapters.approval_records import parse_approval_page
+from meditip.core.db import connect,setup,ensure_edition,edition_rows
+from meditip.collect.adapters.approval_records import import_approval_bytes
+from meditip.review.editorial_review import prepare
+from meditip.preview.rendering import render
+from meditip.edit.edition_confirmation import confirm,confirmed_html
 
 ROOT=Path(__file__).resolve().parents[1]
-TEMPLATE=ROOT/'templates/892_slots_original.html'
+TEMPLATE=ROOT/'meditip/preview/templates/892_slots_original.html'
 START,END='2026-11-16','2026-11-22'
 
 def query(url):return parse_qs(urlsplit(url).query)
@@ -20,14 +20,17 @@ def query(url):return parse_qs(urlsplit(url).query)
 @pytest.mark.parametrize('kind',['clinical','treatment','drug'])
 def test_actual_public_fixture_links(kind):
     html=(ROOT/'fixtures'/f'approval_{kind}_20261116_page1.html').read_text(encoding='utf8')
-    _,rows=parse_approval_page(html,kind,START,END)
+    _,rows,_skipped=parse_approval_page(html,kind,START,END)
     first=rows[0]
     row=dict(source_key='official_live_'+kind,source_group=kind,title=first['title'],
              published_at=first['approved'],url=approval_search_url(kind,START,END),
              original_metadata=json.dumps({'approval_row':first['raw'],'source_url':first['href']}))
     url,mode=resolve_source_link(row)
-    if kind in ('clinical','drug'):
+    if kind=='drug':
         assert mode=='detail' and url==first['href']
+    elif kind=='clinical':
+        # 상세 페이지는 점검 알림으로 막혀 있어 기간·제품 조건 검색 목록으로 연결한다.
+        assert mode=='search' and 'nexacroPageOpen' not in url
     else:
         assert mode=='search'
         assert query(url)['prductName']==[first['raw']['제품명']]
@@ -53,7 +56,7 @@ def test_original_url_and_csv_search_encoding():
 def test_both_templates_and_snapshot(tmp_path):
     with connect(tmp_path/'links.db') as con:
         setup(con);ensure_edition(con,'week',START,END)
-        from meditip.db import get_edition
+        from meditip.core.db import get_edition
         ed=get_edition(con,'week')
         for kind,data in [('clinical','임상시험제목,제품명,승인일\nTrial-A,SRP-9001,2026-11-20\n'),
                           ('treatment','제품명,신청인,승인일\nDrug & A,Hospital+B,2026-11-20\n'),
@@ -72,3 +75,31 @@ def test_both_templates_and_snapshot(tmp_path):
         frozen=confirmed_html(con,'week')
         assert all(original[r['id']]==r['url'] for r in edition_rows(con,'week'))
         assert links<={a['href'] for a in BeautifulSoup(frozen,'html.parser').select('a[href]')}
+
+
+def test_public_screen_query_defaults_preserve_dynamic_dates_and_page():
+    start,end='2026-12-14','2026-12-20'
+    clinical=parse_qs(urlsplit(approval_search_url('clinical',start,end,page=3)).query,keep_blank_values=True)
+    assert clinical['page']==['3'] and clinical['localList']==['000']
+    assert clinical['approvalDtStart']==[start] and clinical['approvalDtEnd']==[end]
+    assert clinical['searchYn']==['true'] and clinical['searchType']==['ST3']
+    assert all(clinical[key]==[''] for key in ('approvalStart','approvalEnd','searchKeyword','clinicStepCode','examFinish','domestic','gender','age','localList2'))
+    treatment=parse_qs(urlsplit(approval_search_url('treatment',start,end,page=3)).query,keep_blank_values=True)
+    assert treatment['page']==['3'] and treatment['limit']==['10'] and treatment['searchYn']==['true']
+    assert treatment['approvalDtStart']==[start] and treatment['approvalDtEnd']==[end]
+    assert all(treatment[key]==[''] for key in ('sort','sortOrder','clinicFlagName','applyEntpName','targetDisease','prductName','genName','btnSearch'))
+    assert 'totalPages' not in treatment
+    drug=parse_qs(urlsplit(approval_search_url('drug',start,end,page=3)).query,keep_blank_values=True)
+    assert drug['page']==['3'] and drug['searchYn']==['true'] and drug['sortOrder']==['true']
+    assert drug['sDateGb']==['date'] and drug['sPermitDateStart']==[start] and drug['sPermitDateEnd']==[end]
+    assert all(drug[key]==[''] for key in ('limit','sort','garaInputBox','sItemName','sEntpName','btnSearch'))
+    assert not ({'sYear','sMonth','sWeek'} & drug.keys())
+
+
+def test_editor_fallback_approval_links_share_official_query_contract():
+    from meditip.core.ui_assets import read_editor
+    path=ROOT/'meditip/ui/editor.html'
+    assert 'https://nedrug.mfds.go.kr/' not in path.read_text(encoding='utf8')
+    soup=BeautifulSoup(read_editor(path),'html.parser')
+    for kind,element in [('clinical','approvalClinicalLink'),('treatment','approvalTreatmentLink'),('drug','approvalDrugLink')]:
+        assert soup.select_one('#'+element)['href']==approval_search_url(kind,None,None)

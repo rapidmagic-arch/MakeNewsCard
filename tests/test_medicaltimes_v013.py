@@ -3,15 +3,18 @@ import json
 from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
-from meditip.collect import parse_public_list,parse_medicaltimes_detail
-from meditip.metadata_quality import title_needs_review
-from meditip.db import connect,setup,ensure_edition,save_item,edition_rows
-from meditip.edition import prepare,update_decision,set_top_order,repair_medicaltimes_metadata,group_proposal
-from meditip.workflow import confirm,confirmed_html
-from meditip.render import render
+from meditip.collect.strategies.article_list import parse_public_list
+from meditip.collect.adapters.medicaltimes import parse_medicaltimes_detail, medicaltimes_next_url
+from meditip.collect.strategies.date_parsing import norm_date
+from meditip.core.metadata_quality import title_needs_review
+from meditip.core.db import connect,setup,ensure_edition,save_item,edition_rows
+from meditip.review.editorial_review import prepare, repair_medicaltimes_metadata, group_proposal
+from meditip.edit.decisions import update_decision, set_top_order
+from meditip.edit.edition_confirmation import confirm,confirmed_html
+from meditip.preview.rendering import render
 
 ROOT=Path(__file__).resolve().parents[1]
-TEMPLATE=ROOT/'templates/892_slots_original.html'
+TEMPLATE=ROOT/'meditip/preview/templates/892_slots_original.html'
 BASE='https://www.medicaltimes.com/Main/News/List.html'
 URL='https://www.medicaltimes.com/Main/News/NewsView.html?ID=1172075'
 TITLE='노을 메디카서 해외 공급 논의…유통망 확대 추진'
@@ -79,3 +82,72 @@ def test_repair_preserves_human_decisions_and_frozen_issue(tmp_path):
         contact=soup.select_one('[data-contact-slot]')
         footer=soup.select_one('[data-image-slot="footer"]')
         assert contact.parent.parent==footer.parent.parent and contact.parent!=footer.parent
+
+
+def _pagination(labels,href):
+    return ''.join(f'<a href="{href.format(n=n)}">{n}</a>' for n in labels)
+
+def test_next_url_uses_numeric_label_not_href_order():
+    # Unrecognised parameter name: href sorting would visit 1, then 10, then 2.
+    html=_pagination(range(1,11),'https://www.medicaltimes.com/Main/News/List.html?PageNum={n}')
+    assert medicaltimes_next_url(html,BASE,{BASE}).endswith('PageNum=2')
+
+def test_next_url_does_not_go_back_to_first_page():
+    html=_pagination(range(1,11),'https://www.medicaltimes.com/Main/News/List.html?PageNum={n}')
+    html+='<a href="https://www.medicaltimes.com/Main/News/List.html?PageNum=11">&gt;</a>'
+    current=BASE+'?PageNum=10'
+    assert medicaltimes_next_url(html,current,{BASE,current}).endswith('PageNum=11')
+
+def test_next_url_rebuilds_javascript_pagination_from_form():
+    html='<form><input type="hidden" name="MainCate" value="">'
+    html+='<input type="hidden" name="PageNum" value="1"></form>'
+    html+=''.join(f'<a href="javascript:void(0)" onclick="goPage({n})">{n}</a>' for n in range(1,11))
+    assert medicaltimes_next_url(html,BASE,{BASE}).endswith('PageNum=2')
+
+
+FULL='https://www.medicaltimes.com/Main/News/List.html?page={n}&MainCate=&SubCate=&News_Level=&SectionTop=&ReporterID=&TargetDate=&keyword='
+
+def test_next_url_preserves_list_parameters():
+    # href carries only page=N; the current URL's other parameters stay.
+    html=_pagination(range(1,11),'https://www.medicaltimes.com/Main/News/List.html?page={n}')
+    current=FULL.format(n=3)
+    assert medicaltimes_next_url(html,current,{current})==FULL.format(n=4)
+
+def test_next_url_js_pagination_without_form_page_field():
+    # JS pagination with no page field in any form: page rises on the
+    # current URL, keeping MainCate/.../keyword parameters.
+    html='<form><input type="text" name="keyword" value=""></form>'
+    html+=''.join(f'<a href="javascript:void(0)" onclick="goPage({n})">{n}</a>' for n in range(1,11))
+    current=FULL.format(n=3)
+    assert medicaltimes_next_url(html,current,{current})==FULL.format(n=4)
+
+def test_list_date_formats():
+    assert norm_date('2026-12-20 13:32:43 진단')=='2026-12-20'
+    assert norm_date('2026.12.20')=='2026-12-20'
+    assert norm_date('2026년 12월 20일')=='2026-12-20'
+
+def test_start_url_medicaltimes_starts_at_page_zero():
+    # 메디칼타임즈는 page=0이 1페이지, page=1이 2페이지다.
+    from meditip.collect.strategies.pagination import normalize_start_url
+    url='https://www.medicaltimes.com/Main/News/List.html?page=1&MainCate=&keyword='
+    assert normalize_start_url(url,'medicaltimes')==url.replace('page=1','page=0')
+    assert normalize_start_url(url.replace('page=1','page=0'),'medicaltimes')==url.replace('page=1','page=0')
+    assert normalize_start_url(url)==url  # 다른 수집원은 그대로
+
+def test_next_url_zero_based_pagination():
+    # 표시 라벨 1..10이 page=0..9에 대응한다. 현재 page=0 다음은 page=1.
+    html=''.join(
+        f'<a href="https://www.medicaltimes.com/Main/News/List.html?page={n-1}">{n}</a>'
+        for n in range(1,11))
+    current=FULL.format(n=0)
+    assert medicaltimes_next_url(html,current,{current})==FULL.format(n=1)
+    current=FULL.format(n=1)
+    assert medicaltimes_next_url(html,current,{current})==FULL.format(n=2)
+
+def test_first_page_read_timeout_is_longer():
+    # 오랜만에 접속하면 첫 응답이 느려 첫 페이지만 40초, 이후와
+    # 다른 수집원은 15초를 유지한다.
+    from meditip.collect.http_client import read_timeout_for
+    assert read_timeout_for('medicaltimes',1)==40
+    assert read_timeout_for('medicaltimes',2)==15
+    assert read_timeout_for('dailypharm',1)==15

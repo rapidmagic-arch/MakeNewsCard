@@ -5,10 +5,10 @@ import socket
 import threading
 import time
 from pathlib import Path
-from meditip.db import connect, setup, ensure_edition, save_item
-from meditip.edition import prepare
-from meditip.workflow import confirm
-from meditip.server import serve
+from meditip.core.db import connect, setup, ensure_edition, save_item
+from meditip.review.editorial_review import prepare
+from meditip.edit.edition_confirmation import confirm
+from meditip.core.server import serve
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -22,10 +22,10 @@ def test_library_http_keeps_active_edition(tmp_path):
                        'url':'https://www.mfds.go.kr/brd/m_99/view.do?seq=10020',
                        'title':'허가 관련 공식 자료','published_at':'2026-11-10'})
         con.commit();prepare(con,'confirmed-test')
-        confirm(con,'confirmed-test',ROOT/'templates'/'892_slots_original.html','검증자','999')
+        confirm(con,'confirmed-test',ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html','검증자','999')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    threading.Thread(target=serve,args=(path,ROOT/'templates/892_slots_original.html',ROOT/'editor.html','draft-test',port),daemon=True).start()
+    threading.Thread(target=serve,args=(path,ROOT/'meditip/preview/templates/892_slots_original.html',ROOT/'meditip'/'ui'/'editor.html','draft-test',port),daemon=True).start()
 
     def get(path):
         conn=http.client.HTTPConnection('127.0.0.1',port,timeout=5)

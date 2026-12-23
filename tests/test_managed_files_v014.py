@@ -1,12 +1,12 @@
 from pathlib import Path
 import base64
 import pytest
-from meditip.managed_files import ManagedFiles,workspace_for_db,edition_folder
-from meditip.db import connect,setup
-from meditip.branding import save_branding,get_branding,default_banner
+from meditip.core.managed_files import ManagedFiles,workspace_for_db,edition_folder
+from meditip.core.db import connect,setup
+from meditip.settings.publication_settings import save_branding,get_branding,default_banner
 
 ROOT=Path(__file__).resolve().parents[1]
-TEMPLATE=ROOT/'templates/892_slots_original.html'
+TEMPLATE=ROOT/'meditip/preview/templates/892_slots_original.html'
 
 def test_portable_directories_and_byte_identity(tmp_path):
     db=tmp_path/'data'/'newsletter.db'
@@ -42,7 +42,7 @@ def test_brand_copies_keep_database_authority_and_previous_versions(tmp_path):
 
 
 def test_default_contact_independent_and_persistent(tmp_path):
-    from meditip.branding import get_default_contact,save_default_contact,public_branding
+    from meditip.settings.publication_settings import get_default_contact,save_default_contact,public_branding
     path=tmp_path/'data'/'newsletter.db'
     with connect(path) as con:
         setup(con)

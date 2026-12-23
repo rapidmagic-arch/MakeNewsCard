@@ -4,16 +4,17 @@ backend collection API is checked separately in test_collection_ui.py.
 import json
 import tempfile
 from pathlib import Path
-from meditip.ui_assets import read_editor
+from meditip.core.ui_assets import read_editor
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import yaml
 from playwright.sync_api import sync_playwright
 
-from meditip.collect import import_snapshot, source_specs
-from meditip.db import connect, edition_rows, ensure_edition, get_edition, setup
-from meditip.edition import prepare
+from meditip.collect.collection_service import import_snapshot
+from meditip.collect.source_profiles import source_specs
+from meditip.core.db import connect, edition_rows, ensure_edition, get_edition, setup
+from meditip.review.editorial_review import prepare
 
 ROOT = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as tmp:
@@ -27,8 +28,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
 specs = list(source_specs(yaml.safe_load((ROOT/'config'/'sources.yaml').read_text())))
 sources = [{'key': s['key'], 'group': s['group'], 'rss_available': bool(s.get('rss_id'))} for s in specs]
-html = read_editor(ROOT/'editor.html',inline_script=True)
-html = html.replace('<link rel="stylesheet" href="/assets/editor.css">','<style>'+(ROOT/'assets/editor.css').read_text()+'</style>')
+html = read_editor(ROOT/'meditip'/'ui'/'editor.html',inline_script=True)
+html = html.replace('<link rel="stylesheet" href="/assets/editor.css">','<style>'+(ROOT/'meditip/ui/assets/editor.css').read_text()+'</style>')
 mock = '''<script>
 window.__seed = SEED;
 window.__sources = SOURCES;
@@ -39,7 +40,11 @@ window.fetch = async function(path, opts){
  if (!opts) {
    if (path==='/api/edition') data=window.__seed;
    else if(path==='/api/sources') data={sources:window.__sources};
-   else if(path==='/api/collection') data=window.__job;
+   else if(path==='/api/collection') {
+     // 실제 서버처럼 실행 중 → 완료를 거쳐야 완료 시점의 최종 결과 갱신이 일어난다.
+     if(window.__pendingFinished){window.__job=window.__pendingFinished;window.__pendingFinished=null;}
+     data=window.__job;
+   }
    else if(path==='/api/editions') data={active:'smoke',editions:[window.__seed.edition]};
    else if(path==='/api/ai/job') data={state:'idle'};
    else if(path==='/api/settings') data={sources:[],industry_section_keywords:{},ai_api_available:false};
@@ -52,8 +57,12 @@ window.fetch = async function(path, opts){
    } else if(path==='/api/target')window.__seed.edition.top_target=body.count;
    else if(path==='/api/collect') {
      window.__collectCalls++;
-     window.__job={state:'finished',processed:body.sources.length,total:body.sources.length,
+     window.__pendingFinished={state:'finished',processed:body.sources.length,total:body.sources.length,
        results:body.sources.map(k=>({source:k,status:'partial',records:2,pages:1,issues:['offline mock']}))};
+     window.__job={state:'running',processed:0,total:body.sources.length,results:[]};
+     window.__seed.runs=body.sources.map(k=>({source_key:k,status:'partial',records_seen:2,
+       finished_at:'2026-11-22T00:00:00+00:00',
+       detail:JSON.stringify({save_counts:{new:2,unchanged:0,changed:0},issues:[]})}));
      data=window.__job;
    } else if(path==='/api/edition/new') {
      window.__seed.edition={...window.__seed.edition,id:'mock-new',period_start:body.start,period_end:body.end};
@@ -72,7 +81,7 @@ with sync_playwright() as pl:
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(html,wait_until='load')
     page.locator('[data-view=edit]').click()
-    page.locator('[data-queue=all]').click()
+    page.locator('[data-queue=institutional]').click()
     page.wait_for_selector('.queue-row',timeout=6000)
     page.locator('[data-view=collect]').click()
     page.wait_for_selector('#sourceList input',timeout=6000)
@@ -85,16 +94,20 @@ with sync_playwright() as pl:
     assert page.locator('.issue-setup #newEditionTitle').count()==1
     assert page.locator('.issue-setup #newEdition').count()==1
     page.locator('#toggleMFDS').click()
-    assert page.locator('#sourceList input:checked').count()==8
+    assert page.locator('#sourceList [data-source]:checked').count()==8
     assert page.locator('#toggleMFDS').get_attribute('aria-pressed')=='true'
     page.locator('#toggleMFDS').click()
-    assert page.locator('#sourceList input:checked').count()==0
+    assert page.locator('#sourceList [data-source]:checked').count()==0
     page.locator('#toggleMedia').click()
-    assert page.locator('#sourceList input:checked').count()==5
+    assert page.locator('#sourceList [data-source]:checked').count()==5
     page.locator('#toggleMedia').click()
-    assert page.locator('#sourceList input:checked').count()==0
+    assert page.locator('#sourceList [data-source]:checked').count()==0
     page.locator('#toggleMFDS').click()
-    assert page.locator('#sourceList input:checked').count()==8
+    assert page.locator('#sourceList [data-source]:checked').count()==8
+    # ui-friendly-flow: 승인·허가 3종도 수집 사이트 체크 항목이며 기본 선택 상태다.
+    assert page.locator('#sourceList [data-approval]:checked').count()==3
+    page.locator('#toggleApproval').click()
+    assert page.locator('#sourceList [data-approval]:checked').count()==0
     # Prevent confusing HTTP 400 when the date picker does not match the active edition.
     page.locator('#colStart').fill('2026-11-23')
     page.locator('#colEnd').fill('2026-11-29')
@@ -105,10 +118,8 @@ with sync_playwright() as pl:
     assert '회차 기간' in page.locator('#collectionResults').inner_text()
     page.locator('#colStart').fill('2026-11-16')
     page.locator('#colEnd').fill('2026-11-22')
-    page.locator('.collect-advanced summary').click()
-    page.locator('#colMethod').select_option('rss')
-    page.locator('#startCollection').click()
-    assert 'RSS가 설정되지 않은 사이트' in page.locator('#collectionResults').inner_text()
+    assert page.locator('.collect-advanced').evaluate('el=>el.open')  # 수집 방식 옵션은 펼쳐져 있다
+    assert page.locator('#colMethod option[value="rss"]').is_disabled()
     assert page.evaluate('window.__collectCalls')==0
     page.locator('#colMethod').select_option('board')
     page.locator('#startCollection').click()
@@ -116,6 +127,15 @@ with sync_playwright() as pl:
     assert '수집 작업 종료' in page.locator('#collectionState').inner_text()
     assert page.locator('#collectionResults').is_hidden()  # 2 records/source, partial is not an error log
     assert '발견 16건' in page.locator('#collectionState').inner_text()
+    # 최종 수집 결과: 실행한 모든 수집원의 건수가 남는다.
+    page.wait_for_function("document.querySelectorAll('#finalCollectionResults .collection-result-row').length===8")
+    final=page.locator('#finalCollectionResults')
+    assert '최종 수집 결과' in page.locator('.final-collection').inner_text()
+    assert '공무원지침서' in final.inner_text() and '공고' in final.inner_text()
+    assert '발견 2건' in final.inner_text() and '신규 2건' in final.inner_text()
+    assert '기존 동일 0건' in final.inner_text() and '변경 0건' in final.inner_text()
+    assert '실패 0건' in final.inner_text()
+    assert '귀속' not in page.locator('.final-collection').inner_text()
     page.evaluate("""() => showCollection({state:'finished',processed:3,total:3,results:[
       {source:'press',status:'partial',records:6,pages:2,issues:['Page coverage unverified']},
       {source:'guides_staff',status:'partial',records:0,pages:1,issues:['No article links parsed']},
@@ -123,9 +143,21 @@ with sync_playwright() as pl:
     ]})""")
     problem=page.locator('#collectionResults')
     assert problem.is_visible()
-    assert 'No article links parsed' in problem.inner_text()
-    assert 'HTTPError: 500' in problem.inner_text()
+    assert '기사 목록을 읽지 못했습니다' in problem.inner_text()
+    assert 'No article links parsed' not in problem.inner_text()
+    assert '자료 수집에 실패했습니다' in problem.inner_text()
+    assert 'HTTPError: 500' not in problem.inner_text()
     assert 'Page coverage unverified' not in problem.inner_text()
+    page.evaluate("""() => showCollection({state:'finished',processed:2,total:2,results:[
+      {source:'press',status:'partial',records:6,pages:2,save_counts:{new:6},issue_details:[
+        {code:'COLLECTION_COVERAGE_UNVERIFIED',severity:'info',message:'전체 범위 안내'},
+        {code:'COLLECTION_LIMIT_REACHED',severity:'warning',message:'최신 6건까지만 가져왔습니다.'}]},
+      {source:'guides_staff',status:'partial',records:0,pages:1,issue_details:[
+        {code:'COLLECTION_EMPTY_FIRST_PAGE',severity:'warning',message:'기사 목록을 읽지 못했습니다.'}]}
+    ]})""")
+    assert '최신 6건까지만 가져왔습니다.' in problem.inner_text()
+    assert '기사 목록을 읽지 못했습니다.' in problem.inner_text()
+    assert '전체 범위 안내' not in problem.inner_text()
     assert page.evaluate("getComputedStyle(document.querySelector('#collectionResults')).overflowY")=='auto'
     page.evaluate("""() => showCollection({state:'finished',processed:3,total:3,results:[
       {source:'official_live_clinical',status:'success',records:34,official_total:34,save_counts:{new:34,unchanged:0,changed:0}},
@@ -135,8 +167,8 @@ with sync_playwright() as pl:
     assert problem.locator('.collection-result-row').count()==3
     assert problem.locator('.collection-result-row').last.locator('.collection-result-heading').inner_text().count('품목허가')==1
     assert '공식 조회 23건' in problem.inner_text() and '등록 15건' in problem.inner_text()
-    assert '취소/취하만 해당 8건 제외' in problem.inner_text()
-    assert page.locator('.collection-log').evaluate("el=>parseFloat(getComputedStyle(el).paddingLeft)")>=14
+    assert '취소/취하 제외 8건' in problem.inner_text()
+    assert page.locator('section[aria-label="통합 수집 결과"]').evaluate("el=>parseFloat(getComputedStyle(el).paddingLeft)")>=14
     assert page.locator('#collectionProgress').evaluate("el=>el.getBoundingClientRect().height")==8
     page.locator('[data-view=edit]').click()
     assert page.locator('.selection-panels .top-review>summary').inner_text()=='주요 뉴스카드'
@@ -155,5 +187,44 @@ with sync_playwright() as pl:
     mobile.wait_for_selector('#sourceList input')
     mobile.screenshot(path=str(ROOT/'output'/'editor_collection_mobile.png'),full_page=True)
     assert not errors,errors
+    # Use a real origin so localStorage survives navigation, rather than about:blank.
+    remembered = b.new_page(viewport={'width':1250,'height':870})
+    remembered.route('http://collection.test/', lambda route: route.fulfill(
+        status=200, content_type='text/html', body=html))
+    remembered.goto('http://collection.test/')
+    remembered.locator('[data-view=collect]').click()
+    limit = remembered.locator('#colLimit')
+    remember = remembered.locator('#rememberCollectLimit')
+    assert limit.input_value() == '500'
+    assert not remember.is_checked()
+    # Legacy automatically saved values must not override the requested new default.
+    remembered.evaluate("localStorage.setItem('meditip.collect-limit.v1', '60')")
+    limit.fill('125')
+    limit.press('Tab')
+    remembered.reload()
+    remembered.locator('[data-view=collect]').click()
+    assert limit.input_value() == '500' and not remember.is_checked()
+    limit.fill('125')
+    remember.check()
+    remembered.reload()
+    remembered.locator('[data-view=collect]').click()
+    assert limit.input_value() == '125' and remember.is_checked()
+    limit.fill('250')
+    limit.press('Tab')
+    remembered.reload()
+    remembered.locator('[data-view=collect]').click()
+    assert limit.input_value() == '250' and remember.is_checked()
+    limit.fill('501')
+    limit.press('Tab')
+    remembered.reload()
+    remembered.locator('[data-view=collect]').click()
+    assert limit.input_value() == '250' and remember.is_checked()
+    remember.uncheck()
+    limit.fill('200')
+    limit.press('Tab')
+    remembered.reload()
+    remembered.locator('[data-view=collect]').click()
+    assert limit.input_value() == '500' and not remember.is_checked()
+    remembered.close()
     b.close()
 print('UI smoke PASS: sources, collection button, mock progress, desktop/mobile rendering')

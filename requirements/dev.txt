@@ -1,0 +1,4 @@
+-r base.txt
+pytest>=8,<10
+playwright
+# Install browser binaries separately: python -m playwright install chromium

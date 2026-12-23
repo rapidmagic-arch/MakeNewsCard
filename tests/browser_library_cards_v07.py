@@ -1,13 +1,13 @@
 """Offline Playwright smoke: archive paging and optional article card navigation."""
 from pathlib import Path
-from meditip.ui_assets import read_editor
+from meditip.core.ui_assets import read_editor
 import json
 from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
-html=read_editor(ROOT/'editor.html',inline_script=True).replace(
+html=read_editor(ROOT/'meditip'/'ui'/'editor.html',inline_script=True).replace(
     '<link rel="stylesheet" href="/assets/editor.css">',
-    '<style>'+(ROOT/'assets/editor.css').read_text(encoding='utf8')+'</style>')
+    '<style>'+(ROOT/'meditip/ui/assets/editor.css').read_text(encoding='utf8')+'</style>')
 edition={'id':'demo','title':'편집 중','period_start':'2026-11-02','period_end':'2026-11-08',
          'status':'draft','top_target':4,'issue_number':None,'confirmed_at':None}
 items=[]
@@ -55,7 +55,17 @@ with sync_playwright() as pw:
     page=browser.new_page(viewport={'width':1280,'height':900});errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(html,wait_until='load')
+    assert page.locator('[data-view=dashboard]').count()==0
+    assert page.locator('#view-dashboard').count()==0
+    assert page.locator('#pageHeading').inner_text()=='자료 수집'
+    assert '뉴스레터 보관함' in page.locator('[data-view=library]').inner_text()
+    page.locator('[data-view=library]').click()
+    assert page.locator('#pageHeading').inner_text()=='뉴스레터 보관함'
     page.wait_for_function("document.querySelectorAll('.library-card').length===12")
+    assert page.locator('.library-cover-slot').count()==12
+    assert page.locator('.library-cover-slot img[src="assets/covers/month-11-week-02.svg"]').count()==12
+    assert '제800호' in page.locator('.library-card').first.inner_text()
+    assert '확정본' in page.locator('.library-card').first.inner_text()
     assert page.locator('#openEditionDialog').is_hidden()
     page.locator('#libraryNext').click()
     assert page.locator('.library-card').count()==3

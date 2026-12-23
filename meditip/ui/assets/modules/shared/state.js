@@ -1,0 +1,5 @@
+
+'use strict';const TOKEN=document.querySelector('meta[name="local-token"]').content;let db=null;let aiReady=false;const $=id=>document.getElementById(id);const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sec=['mfds.guides','mfds.regulations','mfds.press','mfds.notices','industry.policy','industry.market','industry.global','industry.rnd','industry.unclassified','company.news','clinical.approval','clinical.treatment','drug.approvals'];
+const sectionLabel={'mfds.guides':uiText("UI_SHARED_048"),'mfds.regulations':uiText("UI_SHARED_049"),'mfds.press':uiText("UI_SHARED_050"),'mfds.notices':uiText("UI_SHARED_051"),'industry.policy':uiText("UI_REVIEW_049"),'industry.market':uiText("UI_REVIEW_050"),'industry.global':uiText("UI_REVIEW_051"),'industry.rnd':uiText("UI_REVIEW_052"),'industry.unclassified':uiText("UI_REVIEW_053"),'company.news':uiText("UI_SHARED_052"),'clinical.approval':uiText("UI_COLLECT_008"),'clinical.treatment':uiText("UI_COLLECT_009"),'drug.approvals':uiText("UI_COLLECT_010")};
+const sourceLabel={...SOURCE_LABEL_DEFAULTS};

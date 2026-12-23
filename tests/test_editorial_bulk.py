@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from meditip.db import connect, setup, ensure_edition, save_item, edition_rows
-from meditip.edition import prepare, update_decision, bulk_industry, import_ai, industry_proposal
-from meditip.render import render
+from meditip.core.db import connect, setup, ensure_edition, save_item, edition_rows
+from meditip.review.editorial_review import prepare, bulk_industry, import_ai, industry_proposal
+from meditip.edit.decisions import update_decision
+from meditip.preview.rendering import render
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -59,7 +60,7 @@ def test_imported_ai_priority_not_applied_until_user_action(edb):
     assert candidate['ai_recommended']==1
     changed=bulk_industry(edb,'week','apply_recommended',[row['id']])
     assert changed['updated']==1
-    output=render(edb,'week',ROOT/'templates'/'892_slots_original.html')
+    output=render(edb,'week',ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html')
     assert row['title'] in output
     assert 'GPT가 추천한 기사' not in output  # suggestions are stored as editorial metadata, not copied blindly
 

@@ -9,15 +9,17 @@ import time
 from pathlib import Path
 from bs4 import BeautifulSoup
 import pytest
-from meditip.db import connect, setup, ensure_edition, save_item, edition_rows, get_edition
-from meditip.edition import prepare, set_top_order, update_decision
-from meditip.render import render
-from meditip.mail_templates import TEMPLATES, validate_template_id
-from meditip.workflow import confirm, confirmed_html, require_draft
-import meditip.server as server
+from meditip.core.db import connect, setup, ensure_edition, save_item, edition_rows, get_edition
+from meditip.review.editorial_review import prepare
+from meditip.edit.decisions import set_top_order, update_decision
+from meditip.preview.rendering import render
+from meditip.preview.mail_templates import TEMPLATES, validate_template_id
+from meditip.edit.edition_confirmation import confirm, confirmed_html
+from meditip.core.edition_state import require_draft
+import meditip.core.server as server
 
 ROOT=Path(__file__).resolve().parents[1]
-TEMPLATE=ROOT/'templates'/'892_slots_original.html'
+TEMPLATE=ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html'
 
 def test_template_edition_and_confirm(tmp_path):
     db=tmp_path/'newsletter.db'
@@ -79,7 +81,7 @@ def test_http_template_choice_and_lock(tmp_path,monkeypatch):
         con.commit();prepare(con,'week')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    threading.Thread(target=server.serve,args=(path,TEMPLATE,ROOT/'editor.html','week',port),daemon=True).start()
+    threading.Thread(target=server.serve,args=(path,TEMPLATE,ROOT/'meditip'/'ui'/'editor.html','week',port),daemon=True).start()
     def req(method,url,obj=None,token=None):
         con=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
         headers={'Content-Type':'application/json','Origin':f'http://127.0.0.1:{port}'}

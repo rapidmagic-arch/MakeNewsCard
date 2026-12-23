@@ -25,9 +25,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: python -m pip install -r requirements.txt pytest playwright
+      - run: python -m pip install -r requirements/dev.txt
       - run: python -m compileall -q meditip main.py tests
-      - run: node --check assets/editor.js
+      - name: Check editor modules and assembled script
+        run: |
+          find meditip/ui/assets -name '*.js' -print0 | xargs -0 -n1 node --check
+          python -c "from meditip.core.ui_assets import read_editor_script; print(read_editor_script('meditip/ui/assets'))" | node --check
       - run: python -m pytest -q
       - run: python -m playwright install --with-deps chromium
       - name: Browser smoke
@@ -52,24 +55,35 @@ jobs:
         with:
           python-version: "3.11"
           architecture: x64
-      - run: python -m pip install -r requirements.txt -r requirements-build.txt
+      - run: python -m pip install -r requirements/base.txt -r requirements/build.txt
       - name: Build standalone executable
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --console --name MakeNewsCard --add-data "editor.html:." --add-data "assets:assets" --add-data "config:config" --add-data "templates:templates" windows_launcher.py
+          python -m PyInstaller --noconfirm --clean --onefile --console --name MakeNewsCard --add-data "meditip/ui:meditip/ui" --add-data "meditip/preview/templates:meditip/preview/templates" --add-data "config:config" windows_launcher.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prepare portable Windows distribution
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force 'distribution' | Out-Null
+          Copy-Item -LiteralPath 'dist/MakeNewsCard.exe' -Destination 'distribution/MakeNewsCard.exe'
+          Copy-Item -LiteralPath '.env.example' -Destination 'distribution/.env.example'
+          Copy-Item -LiteralPath 'docs/user/USER_MANUAL.md' -Destination 'distribution/USER_MANUAL.md'
+          $expected = @('.env.example', 'MakeNewsCard.exe', 'USER_MANUAL.md')
+          $actual = @(Get-ChildItem -LiteralPath 'distribution' -Force | Select-Object -ExpandProperty Name | Sort-Object)
+          if (Compare-Object $expected $actual) { throw 'Unexpected portable distribution contents' }
       - name: Verify packaged application and external environment
         shell: pwsh
         run: |
           $homeDir = Join-Path $env:RUNNER_TEMP 'meditip-smoke'
           New-Item -ItemType Directory -Force $homeDir | Out-Null
+          Get-ChildItem -LiteralPath 'distribution' -Force | Copy-Item -Destination $homeDir
           Set-Content -Path (Join-Path $homeDir '.env') -Value "OPENAI_API_KEY=local-smoke-placeholder" -Encoding ascii
-          $exe = (Resolve-Path 'dist/MakeNewsCard.exe').Path
+          $exe = (Resolve-Path (Join-Path $homeDir 'MakeNewsCard.exe')).Path
           $oldPath = $env:Path
           $oldKey = $env:OPENAI_API_KEY
           Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-          $proc = Start-Process -FilePath $exe -ArgumentList "--data-dir `"$homeDir`" --port 18765 --no-browser" -PassThru
+          $proc = Start-Process -FilePath $exe -ArgumentList "--port 18765 --no-browser" -WindowStyle Hidden -PassThru
           try {
             $base = 'http://127.0.0.1:18765'
             $ready = $false
@@ -83,6 +97,27 @@ jobs:
             $settings = Invoke-RestMethod "$base/api/settings"
             if (!$settings.ai_api_available) { throw 'External .env not loaded' }
             if (($settings | ConvertTo-Json -Depth 10) -match 'local-smoke-placeholder') { throw 'API key exposed' }
+            if (!(Test-Path (Join-Path $homeDir 'config/sources.yaml')) -or !(Test-Path (Join-Path $homeDir 'config/editorial.yaml'))) { throw 'Portable config missing' }
+            if ($settings.source_lock.configured -or $settings.source_lock.enabled) { throw 'Initial source settings must be locked' }
+            $tokenMatch = [regex]::Match($html.Content, 'name="local-token" content="([^"]+)"')
+            if (!$tokenMatch.Success) { throw 'Local token not found' }
+            $headers = @{ "X-Local-Token" = $tokenMatch.Groups[1].Value; "Origin" = $base }
+            $fixturePin = "4269"
+            $setup = Invoke-RestMethod "$base/api/settings/sources/lock" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{action='setup'; pin=$fixturePin; confirm_pin=$fixturePin} | ConvertTo-Json)
+            if (!$setup.source_lock.enabled) { throw 'Failed to unlock source settings' }
+            $change = Invoke-RestMethod "$base/api/settings/sources/save" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{key='yakup'; url='https://www.yakup.com/news/index.html?num_start=32&cat=all'; pagination='offset_num_start'; offset_step=24; date_strategy='dedicated_list_date'; date_selector='.name_con span.date'; page_delay=0.5} | ConvertTo-Json)
+            $changed = $change.sources | Where-Object key -eq 'yakup'
+            if ($changed.offset_step -ne 24 -or $changed.url -notmatch 'num_start=0' -or $changed.page_delay -ne 0.5) { throw 'Source strategy settings did not save' }
+            # Validate the packaged local mail workflow without calling the external provider.
+            $dsFixtureKey = "packaged-directsend-test-placeholder"
+            $ds = Invoke-RestMethod "$base/api/settings/directsend/save" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{enabled=$true; username='fixture-account'; api_key=$dsFixtureKey; sender='sender@example.org'; sender_name='Fixture'} | ConvertTo-Json)
+            if (!$ds.directsend.key_configured -or (($ds | ConvertTo-Json -Depth 10) -match $dsFixtureKey)) { throw 'DirectSend setting or secret handling failed' }
+            $recipient = Invoke-RestMethod "$base/api/mail/recipients/save" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{email='recipient@example.org'; name='Fixture'; company='Example'} | ConvertTo-Json)
+            if ($recipient.recipients.Count -ne 1) { throw 'Recipient registration failed' }
+            $mailPreview = Invoke-RestMethod "$base/api/mail/preview" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{mode='test'; email='test@example.org'} | ConvertTo-Json)
+            if (!$mailPreview.preview_token -or $mailPreview.recipients[0].email -ne 'test@example.org') { throw 'Test email preview failed' }
+            $mailHistory = Invoke-RestMethod "$base/api/mail/history" -Method Post -Headers $headers -ContentType 'application/json' -Body '{}'
+            if ($mailHistory.history.Count -ne 0) { throw 'Preview must not submit email' }
             $edition = Invoke-RestMethod "$base/api/edition"
             if ($edition.edition.status -ne 'draft' -or $edition.items.Count -ne 0) { throw 'Unexpected initial state' }
             $preview = Invoke-WebRequest "$base/preview/html"
@@ -94,6 +129,25 @@ jobs:
             $saved = Invoke-WebRequest "$base/export/html"
             $exports = @(Get-ChildItem (Join-Path $homeDir 'files/exports') -Recurse -Filter '*.html')
             if ($exports.Count -ne 1) { throw 'Managed HTML export missing' }
+            & "$env:SystemRoot\System32\taskkill.exe" /PID $proc.Id /T /F 2>$null
+            Start-Sleep -Seconds 2
+            $proc = Start-Process -FilePath $exe -ArgumentList "--port 18765 --no-browser" -WindowStyle Hidden -PassThru
+            $ready = $false
+            for ($i = 0; $i -lt 90; $i++) {
+              try { $settings2 = Invoke-RestMethod "$base/api/settings" -TimeoutSec 2; $ready = $true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if (!$ready) { throw 'Packaged application failed to restart' }
+            if (!$settings2.source_lock.configured -or $settings2.source_lock.enabled) { throw 'PIN or default locked state failed after restart' }
+            $restored = $settings2.sources | Where-Object key -eq 'yakup'
+            if ($restored.offset_step -ne 24 -or $restored.page_delay -ne 0.5 -or $restored.url -notmatch 'num_start=0') { throw 'Saved source settings lost after restart' }
+            if (!$settings2.directsend.enabled -or !$settings2.directsend.key_configured) { throw 'DirectSend settings lost after restart' }
+            $html2 = Invoke-WebRequest "$base/"
+            $token2 = [regex]::Match($html2.Content, 'name="local-token" content="([^"]+)"').Groups[1].Value
+            $headers2 = @{ "X-Local-Token" = $token2; "Origin" = $base }
+            $savedRecipients = Invoke-RestMethod "$base/api/mail/recipients" -Method Post -Headers $headers2 -ContentType 'application/json' -Body '{}'
+            if ($savedRecipients.recipients.Count -ne 1 -or $savedRecipients.recipients[0].email -ne 'recipient@example.org') { throw 'Recipient database lost after restart' }
+            Write-Host 'PACKAGED MAIL PREVIEW AND RECIPIENT RESTART PASS (no external email)'
+            Write-Host 'PACKAGED CONFIG RESTART PASS'
             Write-Host 'PACKAGED WINDOWS SMOKE PASS'
           } finally {
             & "$env:SystemRoot\System32\taskkill.exe" /PID $proc.Id /T /F 2>$null
@@ -104,10 +158,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MakeNewsCard-Windows-x64
-          path: |
-            dist/MakeNewsCard.exe
-            .env.example
-            USER_MANUAL.md
+          path: distribution/
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30

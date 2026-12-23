@@ -2,12 +2,12 @@
 import os
 from pathlib import Path
 import pytest
-from meditip.app_config import load_project_env
-from meditip.collect import parse_public_list
-from meditip.db import connect, setup, ensure_edition, save_item
-from meditip.edition import group_proposal, proposal_for, prepare
-from meditip.library import library_page, archived_html
-from meditip.workflow import confirm
+from meditip.core.app_config import load_project_env
+from meditip.collect.strategies.article_list import parse_public_list
+from meditip.core.db import connect, setup, ensure_edition, save_item
+from meditip.review.editorial_review import group_proposal, proposal_for, prepare
+from meditip.library.archive import library_page, archived_html
+from meditip.edit.edition_confirmation import confirm
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -40,7 +40,7 @@ def test_library_pagination_search_confirmation_and_immutable_html(tmp_path):
                        'published_at':'2026-11-04'})
         con.commit()
         prepare(con,'issue-00')
-        confirm(con,'issue-00',ROOT/'templates'/'892_slots_original.html','편집자','893')
+        confirm(con,'issue-00',ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html','편집자','893')
         html=archived_html(con,'issue-00')
         assert html and '제약 동향' in html
         assert archived_html(con,'draft') is None

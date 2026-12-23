@@ -5,20 +5,27 @@ Examples:
   python main.py serve
   python main.py collect --source press --method rss --start 2026-11-16 --end 2026-11-22
 """
+
 import argparse
 import json
 import sys
 from pathlib import Path
+
 import yaml
-from meditip.db import connect,setup,ensure_edition,edition_rows,get_edition
-from meditip.collect import source_specs,collect_source,import_snapshot,import_approval_csv
-from meditip.edition import prepare,import_ai
-from meditip.render import render
-from meditip.workflow import confirm, confirmed_html, week_label
-from meditip.ai_review import review_payload, analyze
-from meditip.server import serve
-from meditip.app_config import load_project_env
-from meditip.managed_files import ManagedFiles, workspace_for_db
+
+from meditip.collect.adapters.approval_records import import_approval_csv
+from meditip.collect.source_profiles import source_specs
+from meditip.collect.collection_service import collect_source, import_snapshot
+from meditip.core.app_config import load_project_env
+from meditip.core.db import connect, ensure_edition, get_edition, setup
+from meditip.core.edition_state import require_draft
+from meditip.core.managed_files import ManagedFiles, workspace_for_db
+from meditip.core.messages import MessageError, exception_payload, message
+from meditip.core.server import serve
+from meditip.edit.edition_confirmation import confirm, confirmed_html, week_label
+from meditip.preview.rendering import render
+from meditip.review.ai_review import analyze, review_payload
+from meditip.review.editorial_review import import_ai, prepare
 
 ROOT=Path(__file__).resolve().parent
 DEFAULT_DB=ROOT/'data'/'newsletter.db'
@@ -65,85 +72,86 @@ def main():
     args=p.parse_args()
     if args.command=='serve':
         with connect(args.db) as con:setup(con);get_edition(con,args.edition)
-        return serve(args.db,ROOT/'templates'/'892_slots_original.html',ROOT/'editor.html',args.edition,args.port)
+        return serve(args.db,ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html',ROOT/'meditip'/'ui'/'editor.html',args.edition,args.port)
     with connect(args.db) as con:
         setup(con)
-        if args.command=='init':print('SQLite initialized:',args.db)
+        if args.command=='init':print(message('CLI_DB_READY', path=args.db))
         elif args.command=='seed-demo':
             fixture=json.loads((ROOT/'fixtures'/'mfds_2026-11-16_22_partial.json').read_text(encoding='utf8'))
             n=import_snapshot(con,fixture,'mfds_sample_2026w47')
             id='demo-2026-11-16-22'
             ensure_edition(con,id,'2026-11-16','2026-11-22','2026-11-16~22 2차 테스트 재현',4)
             m=prepare(con,id,read_editorial())
-            print(f'Historical test fixture imported: {n} records / editor items: {m}; not live fetched')
-            print('Run: python main.py serve')
+            print(message('CLI_DEMO_IMPORTED', count=n, items=m))
+            print(message('CLI_START_HINT'))
         elif args.command=='edition':
-            if args.start>args.end:raise ValueError('Start date must precede end date')
-            if not 0<=args.target<=100:raise ValueError('target must be 0..100')
+            if args.start>args.end:raise MessageError('DATE_ORDER_INVALID')
+            if not 0<=args.target<=100:raise MessageError('TOP_TARGET_INVALID')
             ensure_edition(con,args.id,args.start,args.end,args.title,args.target)
-            print('Created or found edition:',args.id)
-        elif args.command=='prepare':print('Prepared edition:',args.id,'items',prepare(con,args.id,read_editorial()))
+            print(message('CLI_EDITION_READY', edition=args.id))
+        elif args.command=='prepare':print(message('CLI_PREPARED', edition=args.id, count=prepare(con,args.id,read_editorial())))
         elif args.command=='collect':
-            if args.start>args.end:raise ValueError('Invalid date range')
+            if args.start>args.end:raise MessageError('DATE_RANGE_INVALID')
             sources={s['key']:s for s in source_specs(read_config())}
-            if args.source not in sources:raise ValueError('Unknown source key (see config/sources.yaml): '+args.source)
+            if args.source not in sources:raise MessageError('SOURCE_UNKNOWN', diagnostic='Unknown source key (see config/sources.yaml): '+args.source)
             spec=sources[args.source]
-            if spec['group']=='industry' and args.method=='rss':raise ValueError('RSS endpoint for this media site is unverified')
+            if spec['group']=='industry' and args.method=='rss':raise MessageError('MEDIA_RSS_UNVERIFIED')
             # Actual website conditions must be checked by the operator before live media crawling.
             print(json.dumps(collect_source(con,spec,args.start,args.end,args.method,args.max_pages),ensure_ascii=False,indent=2))
         elif args.command=='import-json':
             path=Path(args.path);raw=path.read_bytes();payload=json.loads(raw.decode('utf-8-sig'))
             ManagedFiles(workspace_for_db(args.db)).save('imports/unassigned/json',path.name,raw,'.json')
-            print('Imported',import_snapshot(con,payload,args.source),'records (original source not rechecked)')
+            print(message('CLI_SNAPSHOT_IMPORTED', count=import_snapshot(con,payload,args.source)))
         elif args.command=='import-approval-csv':
             path=Path(args.path)
             ManagedFiles(workspace_for_db(args.db)).save('imports/unassigned/approval/'+args.kind,path.name,path.read_bytes(),'.csv')
             print(json.dumps(import_approval_csv(con,args.path,args.kind),ensure_ascii=False,indent=2))
         elif args.command=='export-html':
-            html=confirmed_html(con,args.id) or render(con,args.id,ROOT/'templates'/'892_slots_original.html')
+            html=confirmed_html(con,args.id) or render(con,args.id,ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html')
             if not args.out:
                 managed=ManagedFiles(workspace_for_db(args.db))
                 saved=managed.export_file(args.id,'confirmed' if confirmed_html(con,args.id) is not None else 'draft','newsletter',html,'.html')
-                print('HTML saved:',managed.root/saved);return
+                print(message('CLI_HTML_SAVED', path=managed.root/saved));return
             out=Path(args.out)
             out.parent.mkdir(parents=True,exist_ok=True)
             out.write_text(html,encoding='utf8')
-            print('Rendered draft:',out,'bytes:',len(html.encode('utf8')))
+            print(message('CLI_DRAFT_SAVED', path=out, size=len(html.encode('utf8'))))
         elif args.command=='export-ai':
             payload=review_payload(con,args.id)
             if not args.out:
                 managed=ManagedFiles(workspace_for_db(args.db))
                 saved=managed.export_file(args.id,'ai','candidates',json.dumps(payload,ensure_ascii=False,indent=2),'.json')
-                print('AI input saved:',managed.root/saved);return
+                print(message('CLI_AI_INPUT_SAVED', path=managed.root/saved));return
             out=Path(args.out)
             out.parent.mkdir(parents=True,exist_ok=True)
-            out.write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding='utf8');print('AI input saved:',out)
+            out.write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding='utf8');print(message('CLI_AI_INPUT_SAVED', path=out))
         elif args.command=='import-ai':
-            from meditip.workflow import require_draft
             require_draft(con,args.id)
             path=Path(args.path);raw=path.read_bytes();payload=json.loads(raw.decode('utf-8-sig'))
             ManagedFiles(workspace_for_db(args.db)).import_file(args.id,'ai',path.name,raw,'.json')
-            print('AI proposals imported:',import_ai(con,args.id,payload),'(no human override modified)')
+            print(message('CLI_AI_IMPORTED', count=import_ai(con,args.id,payload)))
         elif args.command=='issue-status':
             e=get_edition(con,args.id)
             print(json.dumps({'id':args.id,'status':e['status'],'week':week_label(e['period_start'],e['period_end']),
                    'period_start':e['period_start'],'period_end':e['period_end'],
                    'issue_number':e['issue_number'],'confirmed_at':e['confirmed_at']},ensure_ascii=False,indent=2))
         elif args.command=='confirm':
-            if not args.acknowledge:raise ValueError('Use --acknowledge after reviewing warnings and output')
-            print(json.dumps(confirm(con,args.id,ROOT/'templates'/'892_slots_original.html',
+            if not args.acknowledge:raise MessageError('CONFIRM_ACK_REQUIRED')
+            print(json.dumps(confirm(con,args.id,ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html',
                                      args.by,args.number),ensure_ascii=False,indent=2))
         elif args.command=='ai-review':
             payload=review_payload(con,args.id)
-            from meditip.workflow import require_draft
             require_draft(con,args.id)
             proposed=analyze(payload,args.model)
             if args.out:
                 Path(args.out).write_text(json.dumps(proposed,ensure_ascii=False,indent=2),encoding='utf8')
-                print('AI proposals saved without applying to database:',args.out)
+                print(message('CLI_AI_PROPOSALS_SAVED', path=args.out))
             else:
-                print('AI suggestions added:',import_ai(con,args.id,proposed))
+                print(message('CLI_AI_SUGGESTIONS_ADDED', count=import_ai(con,args.id,proposed)))
 
 if __name__=='__main__':
     try:main()
-    except Exception as exc:print(f'ERROR: {exc}',file=sys.stderr);sys.exit(1)
+    except Exception as exc:
+        failure = exception_payload(exc, context='cli', fallback='CLI_FAILED')
+        print(failure['error'], '['+failure['error_code']+']', file=sys.stderr)
+        sys.exit(1)

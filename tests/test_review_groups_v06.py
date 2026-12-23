@@ -1,7 +1,7 @@
 """User-defined suggestion groups preserve source data and human review decisions."""
-from meditip.db import connect, setup, ensure_edition, save_item, edition_rows
-from meditip.edition import prepare
-from meditip.review_groups import init_groups, list_groups, save_group, delete_group, with_groups
+from meditip.core.db import connect, setup, ensure_edition, save_item, edition_rows
+from meditip.review.editorial_review import prepare
+from meditip.review.review_groups import init_groups, list_groups, save_group, delete_group, with_groups
 
 DEFAULTS={'industry.policy':['약가'],'industry.market':['시장'],'industry.global':['FDA'],'industry.rnd':['신약']}
 

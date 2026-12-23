@@ -2,12 +2,14 @@
 import json
 from pathlib import Path
 import pytest
-from meditip.db import connect, setup, ensure_edition, save_item, edition_rows
-from meditip.edition import prepare, set_top_order, update_decision
-from meditip.render import render, top_output_rows
-from meditip.workflow import confirm, confirmed_html
+from meditip.core.db import connect, setup, ensure_edition, save_item, edition_rows
+from meditip.review.editorial_review import prepare
+from meditip.edit.decisions import set_top_order, update_decision
+from meditip.preview.rendering import render
+from meditip.preview.content_blocks import top_output_rows
+from meditip.edit.edition_confirmation import confirm, confirmed_html
 
-TEMPLATE=Path(__file__).resolve().parents[1]/'templates'/'892_slots_original.html'
+TEMPLATE=Path(__file__).resolve().parents[1]/'meditip'/'preview'/'templates'/'892_slots_original.html'
 
 @pytest.mark.parametrize('template_id',['classic','outlook_cards'])
 def test_top_output_limit(tmp_path,template_id):

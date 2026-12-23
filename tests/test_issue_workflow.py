@@ -6,14 +6,15 @@ from unittest.mock import Mock
 
 import pytest
 
-from meditip.db import connect, setup, ensure_edition, edition_rows, save_item
-from meditip.edition import prepare, update_decision, set_top_order, bulk_industry, import_ai
-from meditip.render import render
-from meditip.workflow import week_label, confirm, confirmed_html, confirm_details
-from meditip.ai_review import review_payload, analyze, ask
+from meditip.core.db import connect, setup, ensure_edition, edition_rows, save_item
+from meditip.review.editorial_review import prepare, bulk_industry, import_ai
+from meditip.edit.decisions import update_decision, set_top_order
+from meditip.preview.rendering import render
+from meditip.edit.edition_confirmation import week_label, confirm, confirmed_html, confirm_details, normalize_issue_number, issue_number_in_use
+from meditip.review.ai_review import review_payload, analyze, ask
 
 ROOT=Path(__file__).resolve().parents[1]
-TEMPLATE=ROOT/'templates'/'892_slots_original.html'
+TEMPLATE=ROOT/'meditip'/'preview'/'templates'/'892_slots_original.html'
 
 @pytest.fixture
 def issue_db(tmp_path):
@@ -68,7 +69,7 @@ def test_confirm_snapshot_immutable_and_no_editorial_mutation(issue_db):
 
 def test_draft_renders_warnings_but_confirmed_removes_operator_text(issue_db):
     draft=render(issue_db,'week',TEMPLATE)
-    assert '언론기사 후보 1건' in draft
+    assert '언론기사 후보' not in draft  # 빈 상태 문구는 결과물에 넣지 않는다
     final=render(issue_db,'week',TEMPLATE,final=True)
     assert '언론기사 후보 1건' not in final
     assert '미확인' not in final or '미확인' in [x['title'] for x in edition_rows(issue_db,'week')]
@@ -88,7 +89,7 @@ def test_api_input_identity_and_model_results(issue_db,monkeypatch):
         called.append((url,kw['json']))
         return Mock(raise_for_status=lambda:None,json=lambda:fake)
     monkeypatch.setenv('OPENAI_API_KEY','offline-test-only')
-    monkeypatch.setattr('meditip.ai_review.requests.post',post)
+    monkeypatch.setattr('meditip.review.ai_review.requests.post',post)
     result=analyze(payload,model='offline-test-model')
     assert len(result['items'])==1 and result['input_sha256']==payload['input_sha256']
     assert called[0][1]['store'] is False
@@ -111,3 +112,14 @@ def test_confirmation_needs_operator_and_items(tmp_path):
         with pytest.raises(ValueError,match='담당자'):confirm(c,'empty',TEMPLATE,'')
         with pytest.raises(ValueError,match='기사가 없는'):confirm(c,'empty',TEMPLATE,'담당자')
         assert c.execute('SELECT COUNT(*) FROM edition_confirmations').fetchone()[0]==0
+
+
+def test_issue_number_allows_internal_space(issue_db):
+    assert normalize_issue_number('  12월   3주차 ')=='12월 3주차'
+    with pytest.raises(ValueError):normalize_issue_number('12월/3주차')
+    with pytest.raises(ValueError):normalize_issue_number('   ')
+    issue_db.execute("UPDATE editions SET issue_number='12월3주차' WHERE id='special'")
+    issue_db.commit()
+    # 공백 유무만 다른 호수는 같은 호수로 본다.
+    assert issue_number_in_use(issue_db,'12월 3주차','week')
+    assert not issue_number_in_use(issue_db,'12월 4주차','week')

@@ -3,22 +3,22 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from bs4 import BeautifulSoup
 import pytest
-from meditip.approval_live import approval_url,parse_approval_page,fetch_approval,save_live_approval,ensure_single_approval_mode
-from meditip.collect import import_approval_bytes
-from meditip.db import connect,setup,ensure_edition,get_edition,edition_rows
-from meditip.edition import prepare
-from meditip.render import render
-from meditip.branding import get_branding,public_branding,save_branding,default_footer,default_banner
+from meditip.collect.adapters.approval_records import approval_url,parse_approval_page,fetch_approval,save_live_approval,ensure_single_approval_mode
+from meditip.collect.adapters.approval_records import import_approval_bytes
+from meditip.core.db import connect,setup,ensure_edition,get_edition,edition_rows
+from meditip.review.editorial_review import prepare
+from meditip.preview.rendering import render
+from meditip.settings.publication_settings import get_branding,public_branding,save_branding,default_footer,default_banner
 
 ROOT=Path(__file__).resolve().parents[1]
 START,END='2026-11-16','2026-11-22'
-TEMPLATE=ROOT/'templates/892_slots_original.html'
+TEMPLATE=ROOT/'meditip/preview/templates/892_slots_original.html'
 def fixture(kind):
     return (ROOT/'fixtures'/f'approval_{kind}_20261116_page1.html').read_text(encoding='utf8')
 
 @pytest.mark.parametrize('kind,total,length',[('clinical',34,10),('treatment',4,4),('drug',23,10)])
 def test_observed_official_page(kind,total,length):
-    n,rows=parse_approval_page(fixture(kind),kind,START,END)
+    n,rows,skipped=parse_approval_page(fixture(kind),kind,START,END)
     assert n==total and len(rows)==length
     assert [r['number'] for r in rows]==list(range(1,length+1))
     assert all(r['title'] and r['approved'] and r['stable'] for r in rows)
@@ -53,7 +53,7 @@ def test_verified_paging_and_repeated_page():
     assert len(session.calls)==2
     with pytest.raises(ValueError,match='순번'):
         fetch_approval('clinical',START,END,FakeSession([first,first]))
-    with pytest.raises(ValueError,match='건수가'):
+    with pytest.raises(ValueError,match='건수가 바뀌었습니다'):
         fetch_approval('clinical',START,END,FakeSession([first,second.replace('총 11건','총 12건')]))
 
 def test_live_treatment_persistence_and_mixed_mode(tmp_path):
@@ -69,7 +69,7 @@ def test_live_treatment_persistence_and_mixed_mode(tmp_path):
         assert all(r['verification']=='official_public_list' for r in rows)
         assert all(json.loads(r['original_metadata'])['identity_method']=='public_fields_and_occurrence' for r in rows)
         html=render(con,'week',TEMPLATE,preview=True)
-        assert '치료목적 사용승인' in html and '방광암' in html
+        assert '치료목적 사용승인' in html and '티쎈트릭' in html  # 링크 리스트 출력: 제품명 제목 링크, 표의 대상질환명은 출력하지 않음
         with pytest.raises(ValueError,match='혼합'):
             ensure_single_approval_mode(con,'treatment',ed,'csv')
         with pytest.raises(ValueError,match='혼합'):
@@ -91,3 +91,55 @@ def test_csv_first_blocks_live_and_default_branding(tmp_path):
         assert public_branding(con)['sample_contact']==default
         save_branding(con,{'contact_name':'','email':''})
         assert get_branding(con)['contact_name']==''
+
+
+def test_missing_date_or_title_row_is_skipped_not_fatal():
+    soup=BeautifulSoup(fixture('drug'),'html.parser')
+    rows=soup.select('tbody tr')
+    # 첫 행 허가일자, 둘째 행 제품명을 비워도 나머지 행은 수집된다.
+    rows[0].select('td')[3].clear()
+    rows[1].select('td')[1].clear()
+    total,records,skipped=parse_approval_page(str(soup),'drug',START,END)
+    assert total==23 and skipped==2 and len(records)==8
+
+
+@pytest.mark.parametrize("kind", ["clinical", "treatment", "drug"])
+def test_every_approval_kind_returns_all_pages_and_persists(kind, tmp_path):
+    """Exercise the actual transport/parser/storage logic against captured table shapes."""
+    soup=BeautifulSoup(fixture(kind), "html.parser")
+    count=len(soup.select("tbody tr"))
+    soup.find("p").string=f"총 {count+1}건"
+    first=str(soup)
+    last=BeautifulSoup(first, "html.parser")
+    rows=last.select("tbody tr")
+    for row in rows[1:]:
+        row.decompose()
+    row=last.select_one("tbody tr")
+    cell=row.select_one("td")
+    cell.clear()
+    cell.string=str(count+1)
+    if kind=="clinical":
+        anchor=row.select_one("a[href]")
+        anchor["href"]=anchor["href"].replace("clinicExamSeq=202600934", "clinicExamSeq=202699999")
+    elif kind=="drug":
+        anchor=row.select_one("a[href]")
+        anchor["href"]=anchor["href"].replace("itemSeq=202603552", "itemSeq=209999999")
+    else:
+        row.select("td")[4].string="치료목적 테스트 추가 제품"
+    session=FakeSession([first,str(last)])
+    result=fetch_approval(kind,START,END,session)
+    assert result["total"]==count+1 and result["pages"]==2
+    assert len(result["rows"])==count+1 and result["skipped"]==0
+    assert [parse_qs(urlsplit(url).query)["page"] for url in session.calls]==[["1"],["2"]]
+    with connect(tmp_path/f"{kind}.db") as con:
+        setup(con)
+        ensure_edition(con,"week",START,END)
+        edition=get_edition(con,"week")
+        saved=save_live_approval(con,kind,edition,result)
+        assert saved["records"]==count+1 and saved["official_total"]==count+1
+        prepare(con,"week")
+        assert len(edition_rows(con,"week"))==count+1
+        repeated=save_live_approval(con,kind,edition,result)
+        assert repeated["save_counts"]["unchanged"]==count+1
+        assert repeated["save_counts"]["new"]==0
+        assert con.execute("SELECT count(*) FROM items").fetchone()[0]==count+1
