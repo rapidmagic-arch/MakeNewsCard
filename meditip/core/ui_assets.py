@@ -10,6 +10,7 @@ from html import escape
 from pathlib import Path
 
 from meditip.collect.source_labels import fallback_source_labels
+from meditip.collect.source_profiles import MAX_RECORDS_LIMIT, MAX_RECORDS_PER_SOURCE
 from meditip.collect.source_links import SEARCH, approval_search_url
 from meditip.core.messages import USER_MESSAGES, MessageError
 
@@ -70,6 +71,8 @@ def read_editor(path, inline_script=False):
         lambda match: escape(USER_MESSAGES[match.group(1)], quote=True),
         html,
     )
+    html = html.replace("__COLLECT_DEFAULT_LIMIT__", str(MAX_RECORDS_PER_SOURCE))
+    html = html.replace("__COLLECT_MAX_LIMIT__", str(MAX_RECORDS_LIMIT))
     for kind in SEARCH:
         html = html.replace(
             f"__APPROVAL_LANDING_{kind.upper()}__",

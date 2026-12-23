@@ -7,9 +7,9 @@ import soupsieve
 
 from meditip.core.messages import MessageError
 
-MAX_RECORDS_PER_SOURCE = 60
-MAX_SCAN_PAGES = 50
 MAX_RECORDS_LIMIT = 500
+MAX_RECORDS_PER_SOURCE = MAX_RECORDS_LIMIT
+MAX_SCAN_PAGES = 50
 
 SOURCE_PROFILES = {
     "guides_staff": (

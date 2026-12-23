@@ -39,14 +39,15 @@ def test_prepare_empty_then_collect_suggests(tmp_path):
         assert edition_rows(c, 'new')[0]['top_selected'] == 0
 
 
-def test_ui_collect_and_new_edition_without_network(tmp_path, monkeypatch):
+@pytest.mark.parametrize("requested_limit,expected_limit", [(45, 45), (None, 500)])
+def test_ui_collect_and_new_edition_without_network(tmp_path, monkeypatch, requested_limit, expected_limit):
     db = tmp_path/'test.db'
     with connect(db) as c:
         setup(c)
         ensure_edition(c, 'demo', '2026-11-16', '2026-11-22')
 
-    def fake_collect(con, spec, start, end, mode='board', max_records=60, edition_id=None):
-        assert max_records == 45
+    def fake_collect(con, spec, start, end, mode='board', max_records=None, edition_id=None):
+        assert max_records == expected_limit
         save_item(con, {'source_key': spec['key'], 'source_group': 'mfds',
                         'section': spec['html_section'], 'url': 'https://www.mfds.go.kr/brd/m_99/view.do?seq=555',
                         'title': '테스트 보도자료', 'published_at': start, 'verification': 'metadata_only'})
@@ -103,7 +104,10 @@ def test_ui_collect_and_new_edition_without_network(tmp_path, monkeypatch):
     assert req('POST', '/api/collect', {'sources': ['dailypharm'], 'start': '2026-11-16', 'end': '2026-11-22'}, token)[0] == 400
     status, edition = req('POST', '/api/edition/new', {'start': '2026-11-23', 'end': '2026-11-29'}, token)
     assert status == 200 and edition['edition_id'] == 'edition-2026-11-23-2026-11-29'
-    status, result = req('POST', '/api/collect', {'sources': ['press'], 'start': '2026-11-23', 'end': '2026-11-29', 'method': 'board', 'max_records': 45}, token)
+    payload = {'sources': ['press'], 'start': '2026-11-23', 'end': '2026-11-29', 'method': 'board'}
+    if requested_limit is not None:
+        payload['max_records'] = requested_limit
+    status, result = req('POST', '/api/collect', payload, token)
     assert status == 202
     for _ in range(100):
         status, job = req('GET', '/api/collection')

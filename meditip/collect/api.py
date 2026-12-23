@@ -6,6 +6,7 @@ import binascii
 import yaml
 
 from meditip.collect.adapters import rss_parser
+from meditip.collect.source_profiles import MAX_RECORDS_LIMIT, MAX_RECORDS_PER_SOURCE
 from meditip.collect.adapters.approval_records import SPECS as APPROVAL_SPECS
 from meditip.collect.adapters.approval_records import (
     ensure_single_approval_mode,
@@ -75,11 +76,11 @@ def route_post_api_collect(self, ctx, p, obj):
         for k in keys
     ):
         raise MessageError('RSS_NOT_CONFIGURED')
-    max_records = obj.get("max_records", 60)
+    max_records = obj.get("max_records", MAX_RECORDS_PER_SOURCE)
     if (
         isinstance(max_records, bool)
         or not isinstance(max_records, int)
-        or not 1 <= max_records <= 500
+        or not 1 <= max_records <= MAX_RECORDS_LIMIT
     ):
         raise MessageError('SOURCE_RECORD_LIMIT_INVALID')
     if (

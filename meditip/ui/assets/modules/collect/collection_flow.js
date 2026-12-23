@@ -40,7 +40,7 @@ function collectInputError(keys,start,end,mode,maxRecords){
  if(start!==db.edition.period_start||end!==db.edition.period_end)
   return uiText("UI_COLLECT_020")+start+' ~ '+end+uiText("UI_COLLECT_021")+db.edition.period_start+' ~ '+db.edition.period_end+uiText("UI_COLLECT_022");
  if(mode==='rss')return uiText("RSS_DISABLED");
- if(!Number.isInteger(maxRecords)||maxRecords<1||maxRecords>500)return uiText("UI_COLLECT_025");
+ if(!validCollectionLimit(maxRecords))return uiText("UI_COLLECT_025");
  if(keys.some(k=>sourceCatalog.get(k)?.group==='industry')&&!$('mediaRights').checked)
   return uiText("UI_COLLECT_026");
  return '';
@@ -147,8 +147,34 @@ async function pollCollection(){
  }finally{pollBusy=false}
 }
 async function waitCollectionDone(){for(let i=0;i<600;i++){const r=await fetch('/api/collection');if(!r.ok)return null;const j=await r.json();showCollection(j);if(j.state!=='running')return j;await new Promise(res=>setTimeout(res,1500));}return null}
-try{const savedLimit=Number(localStorage.getItem('meditip.collect-limit.v1'));if(Number.isInteger(savedLimit)&&savedLimit>=1&&savedLimit<=500)$('colLimit').value=savedLimit}catch(e){}
-$('colLimit').addEventListener('change',()=>{const v=Number($('colLimit').value);if(Number.isInteger(v)&&v>=1&&v<=500)try{localStorage.setItem('meditip.collect-limit.v1',String(v))}catch(e){}});
+// The old v1 key was saved unconditionally; only an explicit opt-in belongs to v2.
+const COLLECT_LIMIT_PREFERENCE = 'meditip.collect-limit.v2';
+function validCollectionLimit(value){
+ const field=$('colLimit');
+ return Number.isInteger(value)&&value>=Number(field.min)&&value<=Number(field.max);
+}
+function restoreCollectionLimit(){
+ try{
+  const saved=Number(localStorage.getItem(COLLECT_LIMIT_PREFERENCE));
+  if(validCollectionLimit(saved)){
+   $('colLimit').value=String(saved);
+   $('rememberCollectLimit').checked=true;
+  }
+ }catch(e){/* Storage can be unavailable; use the server-rendered default. */}
+}
+function rememberCollectionLimit(){
+ try{
+  if(!$('rememberCollectLimit').checked){
+   localStorage.removeItem(COLLECT_LIMIT_PREFERENCE);
+   return;
+  }
+  const value=Number($('colLimit').value);
+  if(validCollectionLimit(value))localStorage.setItem(COLLECT_LIMIT_PREFERENCE,String(value));
+ }catch(e){/* Collection remains usable even when the browser blocks storage. */}
+}
+restoreCollectionLimit();
+$('colLimit').addEventListener('change',rememberCollectionLimit);
+$('rememberCollectLimit').addEventListener('change',rememberCollectionLimit);
 $('startCollection').addEventListener('click',async()=>{
  if(collectionSubmitting||collectionRunning)return;
  const keys=collectSelected(),start=$('colStart').value,end=$('colEnd').value;

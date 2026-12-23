@@ -1,4 +1,4 @@
-"""Period paging with a per-source record cap (default 60, adjustable)."""
+"""Period paging with a per-source record cap (default 500, adjustable)."""
 from urllib.parse import parse_qs, urlparse
 
 from meditip.collect.collection_service import collect_source

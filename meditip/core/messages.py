@@ -414,6 +414,7 @@ USER_MESSAGES = {
     "HTML_EDITOR_044": "수집원당 최대 건수",
     "HTML_EDITOR_045": "수집원당 최대 건수 도움말",
     "HTML_EDITOR_046": "기간 시작일까지 페이지를 넘겨 최신순으로 이 건수까지만 가져옵니다. 승인·허가 3종은 공식 총건수 기준이라 이 제한을 적용하지 않습니다.",
+    "COLLECT_LIMIT_REMEMBER": "기억하기",
     "HTML_EDITOR_047": "선택한 사이트 수집 시작",
     "HTML_EDITOR_048": "수집 사이트 선택 기억",
     "HTML_EDITOR_049": "승인 및 허가현황 등록",
