@@ -238,19 +238,29 @@ def render(
                 break
             node.decompose()
 
-    def _is_divider(node):
-        return (
-            getattr(node, "name", None) == "div"
-            and node.get("name") == "block"
-            and not node.get_text(strip=True)
-            and not node.find("img")
-        )
+    # The industry heading covers TOP, MFDS and general industry news.
+    # A divider within that group is meaningful only between populated parts.
+    for divider_id, show in (
+        ("ikozg", bool(tops and mfds_html)),
+        ("i8ge7", bool((tops or mfds_html) and industry_html)),
+    ):
+        node = soup.find(id=divider_id)
+        if node is not None and not show:
+            node.decompose()
 
-    for node in list(soup.find_all("div")):
-        if _is_divider(node):
-            prev = node.find_previous_sibling()
-            if prev is not None and _is_divider(prev):
-                node.decompose()
+    # Original email dividers are border cells, not empty layout containers.
+    # Collapse consecutive real dividers across empty wrappers, retaining the
+    # divider closest to the next visible section and its original styling.
+    builder = soup.select_one("#builder_box")
+    if builder is not None:
+        previous_divider = None
+        for node in builder.find_all(recursive=False):
+            if node.select_one('td[dataclass="border-type only"]'):
+                if previous_divider is not None:
+                    previous_divider.decompose()
+                previous_divider = node
+            elif node.get_text(strip=True) or node.find("img"):
+                previous_divider = None
     for slot_name in ("logo", "banner", "footer"):
         node = soup.select_one('[data-image-slot="' + slot_name + '"]')
         if node is not None and not node.find("img") and not node.get_text(strip=True):

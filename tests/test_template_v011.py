@@ -1,11 +1,17 @@
 import base64
 import hashlib
 import json
+import re
+import socket
+import threading
+import time
 from pathlib import Path
 
 import pytest
+import requests
 from bs4 import BeautifulSoup
 from meditip.core.db import connect, setup, ensure_edition, save_item, edition_rows, get_edition
+from meditip.core.server import serve
 from meditip.review.editorial_review import prepare
 from meditip.edit.decisions import update_decision, set_top_order
 from meditip.edit.decisions import register_company, company_output_rows, set_company_order
@@ -118,3 +124,73 @@ def test_branding_rejects_invalid_image_and_url(tmp_path):
         out=save_branding(con,{'logo':source,'banner':source})
         assert out['logo_custom'] and out['banner_custom']
         assert not save_branding(con,{'logo':'','banner':''})['banner_custom']
+
+
+@pytest.mark.parametrize("populated", ["all", "sparse"])
+def test_classic_section_dividers_in_preview_and_confirmation(tmp_path, populated):
+    with connect(tmp_path / "divider.db") as con:
+        iid = seed(con)
+        register_company(con, "week", dict(
+            title="Company news", publisher="Company", url="https://example.org/company",
+            published_at="2026-11-18", summary="Company summary",
+        ))
+        if populated == "all":
+            update_decision(con, "week", iid, {"include_detail": True})
+            set_top_order(con, "week", [iid])
+            for key, group, section in (
+                ("mfds", "mfds", "mfds.press"),
+                ("yakup", "industry", "industry.market"),
+                ("official_live_clinical", "clinical", "clinical"),
+                ("official_live_drug", "drug", "drug"),
+            ):
+                item = save_item(con, dict(source_key=key, source_group=group,
+                    section=section, title=key + " sample",
+                    url="https://example.org/" + key, published_at="2026-11-18"))
+                con.commit()
+                prepare(con, "week")
+                update_decision(con, "week", item, {"include_detail": True})
+            expected = ["i014g", "i9datm", "isx7zh", "is0gmm", "i7xuc9",
+                        "iob08g", "iydmon", "i0x2iy", "i6l4br", "ilq4fc"]
+        else:
+            update_decision(con, "week", iid, {"include_detail": False})
+            expected = ["i014g", "ilq4fc"]
+    # Exercise the actual preview/download/confirmation endpoints, not just render().
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    threading.Thread(
+        target=serve,
+        args=(tmp_path / "divider.db", TEMPLATE, ROOT / "meditip/ui/editor.html", "week", port),
+        daemon=True,
+    ).start()
+    base = f"http://127.0.0.1:{port}"
+    for _ in range(100):
+        try:
+            home = requests.get(base + "/", timeout=5)
+            home.raise_for_status()
+            break
+        except requests.ConnectionError:
+            time.sleep(0.03)
+    token = re.search(r'name="local-token" content="([^"]+)"', home.text).group(1)
+
+    def assert_dividers(response):
+        assert response.status_code == 200
+        soup = BeautifulSoup(response.text, "html.parser")
+        cells = soup.select('#builder_box td[dataclass="border-type only"]')
+        assert [cell["id"] for cell in cells] == expected
+        assert all("border-top-width: 2px" in cell["style"] for cell in cells)
+
+    assert_dividers(requests.get(base + "/preview/html", timeout=5))
+    assert_dividers(requests.get(base + "/export/html", timeout=5))
+    result = requests.post(base + "/api/confirm", timeout=5,
+        headers={"X-Local-Token": token, "Origin": base},
+        json={"confirmed_by": "test", "issue_number": "903", "acknowledged": True})
+    assert result.status_code == 200
+    preview = requests.get(base + "/preview/html", timeout=5)
+    download = requests.get(base + "/export/html", timeout=5)
+    assert_dividers(preview)
+    assert_dividers(download)
+    assert preview.content == download.content
+    assert "attachment" in download.headers["Content-Disposition"]
+    with connect(tmp_path / "divider.db") as con:
+        assert download.text == confirmed_html(con, "week")
